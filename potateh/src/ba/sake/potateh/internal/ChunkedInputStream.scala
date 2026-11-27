@@ -218,7 +218,7 @@ private[potateh] final class ChunkedInputStream(
         count += 1
       }
     }
-    trailerFields = ba.sake.potateh.Headers.from(fields.result())
+    trailerFields = ba.sake.potateh.Headers.trusted(fields.result())
   }
 
   private def readLine(maximum: Int): String = {

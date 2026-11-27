@@ -482,6 +482,35 @@ class ServerTest extends munit.FunSuite {
       }
     }
   }
+  test("request body readAllBytes and readNBytes keep pipelining and 100-continue intact") {
+    withServer() { request =>
+      val text = request.target match {
+        case "/all" => new String(request.body.readAllBytes(), ISO_8859_1)
+        case _      =>
+          val first = new String(request.body.readNBytes(2), ISO_8859_1)
+          first + "|" + new String(request.body.readNBytes(10), ISO_8859_1)
+      }
+      response(text)
+    } { server =>
+      withSocket(server) { socket =>
+        send(
+          socket,
+          "POST /all HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\n\r\nabcd" +
+            "POST /n HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nvwxyz" + get()
+        )
+        assertEquals(receive(socket).body, "abcd")
+        assertEquals(receive(socket).body, "vw|xyz")
+        assertEquals(receive(socket).body, "|")
+      }
+      withSocket(server) { socket =>
+        send(socket, "POST /all HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nExpect: 100-continue\r\n\r\n")
+        assertEquals(receive(socket).status, 100)
+        send(socket, "abc")
+        assertEquals(receive(socket).body, "abc")
+      }
+    }
+  }
+
   test("connection options tolerate bounded empty elements across fields") {
     val calls = new AtomicInteger
     withServer() { _ =>

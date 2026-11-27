@@ -311,7 +311,7 @@ private[potateh] final class BlockingServer(
         var first = true
         var reuse = true
         while (reuse && running) {
-          socket.setSoTimeout(millis(config.timeouts.idleTimeout.toNanos).toInt)
+          // peek sets the read timeout for the wait before the next head.
           // Initial silent sockets are bounded by the absolute head deadline.
           val headStart = System.nanoTime()
           val initialTimeout = {

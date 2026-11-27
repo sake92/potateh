@@ -49,6 +49,9 @@ object Headers {
     new Headers(fields)
   }
 
+  /** Fields the request or trailer parser already validated through `HttpSyntax.field`. */
+  private[potateh] def trusted(fields: Vector[(name: String, value: String)]): Headers = new Headers(fields)
+
   private def validate(name: String, value: String): Unit = {
     require(internal.HttpSyntax.isTokenName(name), "Invalid header name")
     require(internal.HttpSyntax.isFieldValue(value), "Invalid header value")

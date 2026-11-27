@@ -257,6 +257,57 @@ class FixedLengthInputStreamTest extends munit.FunSuite {
     assert(body.isComplete)
   }
 
+  test("readAllBytesReturnsExactlyTheDeclaredBodyAndLeavesTheNextRequest") {
+    val source = stream("abcdeGET /next HTTP/1.0\r\n\r\n")
+    val body = new FixedLengthInputStream(source, 5)
+    assertEquals(new String(body.readAllBytes(), ISO_8859_1), "abcde")
+    assert(body.isComplete)
+    assertEquals(body.readAllBytes().length, 0)
+    assertEquals(RequestHeadParser.read(source).get.target, "/next")
+  }
+
+  test("readNBytesStopsAtTheRequestedCountOrTheBodyEnd") {
+    val source = stream("abcdeGET /next HTTP/1.0\r\n\r\n")
+    val body = new FixedLengthInputStream(source, 5)
+    assertEquals(body.readNBytes(0).length, 0)
+    assertEquals(new String(body.readNBytes(2), ISO_8859_1), "ab")
+    assertEquals(new String(body.readNBytes(100), ISO_8859_1), "cde")
+    assert(body.isComplete)
+    intercept[IllegalArgumentException](body.readNBytes(-1))
+    assertEquals(RequestHeadParser.read(source).get.target, "/next")
+  }
+
+  test("readAllBytesGrowsPastTheInitialCapacityFromFragmentedInput") {
+    val payload = Array.tabulate[Byte](200_000)(index => (index % 251).toByte)
+    val source = new ByteArrayInputStream(payload) {
+      override def read(b: Array[Byte], off: Int, len: Int): Int = super.read(b, off, math.min(len, 777))
+    }
+    val actual = new FixedLengthInputStream(source, payload.length).readAllBytes()
+    assertEquals(actual.length, payload.length)
+    assert(java.util.Arrays.equals(actual, payload))
+  }
+
+  test("readAllBytesOnATruncatedBodyFailsAndStaysFailed") {
+    val body = new FixedLengthInputStream(stream("abc"), 10)
+    intercept[EOFException](body.readAllBytes())
+    assert(!body.isComplete)
+    intercept[EOFException](body.readNBytes(1))
+  }
+
+  test("readAllBytesDoesNotAllocateTheDeclaredLengthUpFront") {
+    // A huge declared length with a short stream must fail on EOF, not on allocation.
+    val body = new FixedLengthInputStream(stream("abc"), Int.MaxValue - 8)
+    intercept[EOFException](body.readAllBytes())
+    // Like InputStream.readAllBytes, a body longer than any array fails before reading. munit's intercept
+    // rethrows fatal errors, so match it directly.
+    val tooLong = new FixedLengthInputStream(stream(""), Int.MaxValue.toLong)
+    val error = try {
+      tooLong.readAllBytes()
+      None
+    } catch { case expected: OutOfMemoryError => Some(expected) }
+    assertEquals(error.map(_.getMessage), Some("Required array size too large"))
+  }
+
   private def stream(value: String): ByteArrayInputStream = {
     new ByteArrayInputStream(value.getBytes(ISO_8859_1))
   }

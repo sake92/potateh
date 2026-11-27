@@ -29,7 +29,7 @@ private[potateh] final class Exchange(
   private var live = true
   private var continued = false
   private var expectContinue = false
-  private val headers = Headers.from(head.headers)
+  private val headers = Headers.trusted(head.headers)
   private val limits = config.limits
 
   private final class TransportOutput extends OutputStream {
@@ -89,6 +89,14 @@ private[potateh] final class Exchange(
       }
     }
     override def read(): Int = consume(framed.read())
+    override def readAllBytes(): Array[Byte] = consume(framed.readAllBytes())
+    override def readNBytes(length: Int): Array[Byte] = {
+      if (length < 0) throw new IllegalArgumentException("length < 0")
+      if (length == 0) {
+        check()
+        Array.emptyByteArray
+      } else consume(framed.readNBytes(length))
+    }
     override def read(bytes: Array[Byte], offset: Int, length: Int): Int = {
       if (offset < 0 || length < 0 || offset > bytes.length || length > bytes.length - offset) {
         throw new IndexOutOfBoundsException()

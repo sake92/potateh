@@ -52,6 +52,35 @@ private[potateh] final class FixedLengthInputStream(
     count
   }
 
+  override def readAllBytes(): Array[Byte] = {
+    checkReadable()
+    if (remaining > FixedLengthInputStream.MaxArrayLength) {
+      throw new OutOfMemoryError("Required array size too large")
+    }
+    readExactly(remaining.toInt)
+  }
+
+  override def readNBytes(length: Int): Array[Byte] = {
+    if (length < 0) throw new IllegalArgumentException("length < 0")
+    checkReadable()
+    readExactly(math.min(remaining, length.toLong).toInt)
+  }
+
+  /** Reads `count` bytes without the inherited 16 KiB scratch buffers and final copy. The declared length is untrusted,
+    * so the array grows with the bytes that actually arrive rather than being allocated up front.
+    */
+  private def readExactly(count: Int): Array[Byte] = {
+    var bytes = new Array[Byte](math.min(count, FixedLengthInputStream.InitialReadCapacity))
+    var filled = 0
+    while (filled < count) {
+      if (filled == bytes.length) {
+        bytes = java.util.Arrays.copyOf(bytes, math.min(count.toLong, bytes.length * 2L).toInt)
+      }
+      filled += read(bytes, filled, bytes.length - filled)
+    }
+    bytes
+  }
+
   override def skip(count: Long): Long = boundary {
     checkReadable()
     if (count <= 0 || remaining == 0) break(0L)
@@ -85,4 +114,9 @@ private[potateh] final class FixedLengthInputStream(
     throw error
   }
 
+}
+
+private object FixedLengthInputStream {
+  private val InitialReadCapacity = 64 * 1024
+  private val MaxArrayLength = Int.MaxValue - 8
 }
