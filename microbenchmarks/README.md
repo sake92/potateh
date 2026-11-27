@@ -25,3 +25,9 @@ deder exec -t jmhRun -m header-jmh -- -bm avgt -tu ns -wi 2 -i 3 -w 500ms -r 500
 ```
 
 The benchmark measures case-insensitive lookup and list parsing separately for absent, single, and repeated fields. Fixture construction happens before measurement. Use the same JDK for before-and-after comparisons.
+
+`KeepAliveReadTimeoutBenchmark` measures the read-timeout work of one keep-alive request: the idle peek, the head deadline, head parsing and, for `post`, the body read timeout and a two-byte body read. Request bytes come from memory, and the timeouts go to a real loopback socket, so the measurement includes `Socket.setSoTimeout` and its lock. `ReadTimeoutTest` asserts the matching call count: a buffered keep-alive request sends no timeout to the socket.
+
+```sh
+deder exec -t jmhRun -m header-jmh -- -bm avgt -tu ns -wi 3 -i 5 -w 1s -r 1s -f 2 -prof gc '.*KeepAliveReadTimeoutBenchmark.*'
+```

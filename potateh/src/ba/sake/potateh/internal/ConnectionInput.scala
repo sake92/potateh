@@ -20,6 +20,7 @@ private[potateh] final class ConnectionInput(
   private var limit = 0
   private var deadlineNanos = 0L
 
+  /** The next byte without consuming it, waiting at most `timeoutMillis` for it when nothing is buffered. */
   def peek(timeoutMillis: Int): Int = {
     readTimeout.set(timeoutMillis)
     deadlineNanos = 0L
@@ -55,6 +56,7 @@ private[potateh] final class ConnectionInput(
       count
     } else {
       beforeBlockingRead()
+      readTimeout.beforeRead()
       source.read(bytes, offset, length)
     }
   }
@@ -88,6 +90,7 @@ private[potateh] final class ConnectionInput(
       skipped
     } else {
       beforeBlockingRead()
+      readTimeout.beforeRead()
       source.skip(count)
     }
   }
@@ -104,6 +107,7 @@ private[potateh] final class ConnectionInput(
     else {
       checkDeadline()
       beforeBlockingRead()
+      readTimeout.beforeRead()
       val count = source.read(buffer, 0, buffer.length)
       if (count < 0) false
       else if (count == 0) ensureBuffered()
