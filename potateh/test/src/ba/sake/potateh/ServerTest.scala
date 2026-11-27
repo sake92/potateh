@@ -983,9 +983,11 @@ class ServerTest extends munit.FunSuite {
       if (request.target == "/throw") {
         throw new IllegalStateException("callback")
       }
-      Response(headers = Headers("Content-Length" -> "999"))
+      if (request.target == "/unchecked") {
+        Response(headers = Headers.unchecked(Vector("X-Ok" -> "a", "X" -> "b\r\nInjected: c")))
+      } else Response(headers = Headers("Content-Length" -> "999"))
     } { server =>
-      for (target <- List("/throw", "/conflict")) withSocket(server) { socket =>
+      for (target <- List("/throw", "/conflict", "/unchecked")) withSocket(server) { socket =>
         send(socket, get(target))
         assertEquals(receive(socket).status, 500)
         closed(socket)

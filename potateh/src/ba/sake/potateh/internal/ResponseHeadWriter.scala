@@ -75,7 +75,8 @@ private[potateh] object ResponseHeadWriter {
     head.append(' ')
     head.appendAscii(reason(status))
     head.appendAscii("\r\n")
-    // One pass both checks engine-managed fields and serializes; a failure here has written only to the buffer.
+    // One pass checks engine-managed names, validates every field, and serializes. A failure here has written only to
+    // the buffer, so it fails the response before commitment; Headers.unchecked relies on this.
     var hasDate = false
     val fields = response.headers.fields
     var index = 0
@@ -88,9 +89,9 @@ private[potateh] object ResponseHeadWriter {
         "Engine owns framing and connection headers"
       )
       if (!hasDate && name.length == 4 && HttpSyntax.equalsIgnoreCaseAscii(name, "Date")) hasDate = true
-      head.appendHttp(name)
+      head.appendFieldName(name)
       head.appendAscii(": ")
-      head.appendHttp(field.value)
+      head.appendFieldValue(field.value)
       head.appendAscii("\r\n")
       index += 1
     }
@@ -436,15 +437,36 @@ private[potateh] object ResponseHeadWriter {
       }
     }
 
-    private[ResponseHeadWriter] def appendHttp(value: String): Unit = {
-      ensure(value.length)
+    /** Appends a token; fails if any character is not a token character. */
+    private[ResponseHeadWriter] def appendFieldName(value: String): Unit = {
+      if (!appendChecked(value, HttpSyntax.TokenClass) || value.isEmpty) {
+        throw new IllegalArgumentException("requirement failed: Invalid header name")
+      }
+    }
+
+    /** Appends a field value as Latin-1; fails on CR, LF and the other characters a field value must not hold. */
+    private[ResponseHeadWriter] def appendFieldValue(value: String): Unit = {
+      if (!appendChecked(value, HttpSyntax.FieldValueClass)) {
+        throw new IllegalArgumentException("requirement failed: Invalid header value")
+      }
+    }
+
+    /** Copies `value` while checking that every character has `characterClass`, and keeps it only if all do. The check
+      * accumulates and branches once, so the copy loop stays tight.
+      */
+    private def appendChecked(value: String, characterClass: Int): Boolean = {
+      val count = value.length
+      ensure(count)
+      var valid = characterClass
       var index = 0
-      while (index < value.length) {
+      while (index < count) {
         val character = value.charAt(index)
-        bytes(length) = if (character <= 0xff) character.toByte else '?'.toByte
-        length += 1
+        valid &= HttpSyntax.charClasses(character)
+        bytes(length + index) = character.toByte
         index += 1
       }
+      if (valid != 0) length += count
+      valid != 0
     }
 
     private def ensure(additional: Int): Unit = {

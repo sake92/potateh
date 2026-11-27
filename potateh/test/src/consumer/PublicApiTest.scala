@@ -13,6 +13,7 @@ class PublicApiTest extends munit.FunSuite {
     val named = Headers.from(Vector((name = "X-One", value = "a"), (name = "x-one", value = "b")))
     assertEquals(named, headers)
     assertEquals(Headers((name = "X-One", value = "a")).fields.head.value, "a")
+    assertEquals(Headers.unchecked(fields), headers)
   }
 
   test("public models do not expose constructor or case class evolution contracts") {

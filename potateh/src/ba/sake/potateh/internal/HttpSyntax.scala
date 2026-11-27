@@ -35,16 +35,10 @@ private[potateh] object HttpSyntax {
   def field(line: String): Option[(name: String, value: String)] = boundary {
     val colon = line.indexOf(':')
     if (colon <= 0) break(None)
-    var nameIndex = 0
-    while nameIndex < colon && isToken(line.charAt(nameIndex)) do nameIndex += 1
-    if (nameIndex != colon) break(None)
+    if (!allHave(line, 0, colon, TokenClass)) break(None)
     var start = colon + 1
     var end = line.length
-    var index = start
-    while (index < end) {
-      if (!isFieldValueChar(line.charAt(index))) break(None)
-      index += 1
-    }
+    if (!allHave(line, start, end, FieldValueClass)) break(None)
     while (start < end && isOws(line.charAt(start))) start += 1
     while (end > start && isOws(line.charAt(end - 1))) end -= 1
     Some((name = line.substring(0, colon), value = line.substring(start, end)))
@@ -53,6 +47,20 @@ private[potateh] object HttpSyntax {
   private def isOws(c: Char): Boolean = c == ' ' || c == '\t'
 
   private def isFieldValueChar(c: Char): Boolean = c == '\t' || (c >= ' ' && c != 127 && c <= 255)
+
+  /** Character classes of Latin-1, as bits: [[TokenClass]] and [[FieldValueClass]]. Lets a loop check every character
+    * of a field with one load and AND, and branch once at the end.
+    */
+  private val classes: Array[Byte] = Array.tabulate[Byte](256) { code =>
+    val c = code.toChar
+    ((if (isToken(c)) TokenClass else 0) | (if (isFieldValueChar(c)) FieldValueClass else 0)).toByte
+  }
+
+  final val TokenClass = 1
+  final val FieldValueClass = 2
+
+  /** The classes of `c`; none for characters above Latin-1. */
+  inline def charClasses(c: Char): Int = if (c <= 255) classes(c) else 0
 
   def trimOws(value: String): String = {
     var start = 0
@@ -73,11 +81,7 @@ private[potateh] object HttpSyntax {
     })
   }
 
-  def isTokenName(value: String): Boolean = {
-    var index = 0
-    while index < value.length && isToken(value.charAt(index)) do index += 1
-    index == value.length && index > 0
-  }
+  def isTokenName(value: String): Boolean = value.nonEmpty && allHave(value, 0, value.length, TokenClass)
 
   def areTokens(values: Seq[String]): Boolean = {
     var index = 0
@@ -85,15 +89,17 @@ private[potateh] object HttpSyntax {
     index == values.length
   }
 
-  def isFieldValue(value: String): Boolean = {
-    var index = 0
-    var valid = true
-    while index < value.length && valid do {
-      val c = value.charAt(index)
-      if (!isFieldValueChar(c)) valid = false
+  def isFieldValue(value: String): Boolean = allHave(value, 0, value.length, FieldValueClass)
+
+  /** Whether every character in `[from, until)` has `characterClass`. Accumulates and branches once at the end. */
+  private def allHave(value: String, from: Int, until: Int, characterClass: Int): Boolean = {
+    var valid = characterClass
+    var index = from
+    while (index < until) {
+      valid &= charClasses(value.charAt(index))
       index += 1
     }
-    valid
+    valid != 0
   }
 
   def equalsIgnoreCaseAscii(left: String, right: String): Boolean = {

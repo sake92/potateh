@@ -45,9 +45,21 @@ object Headers {
   def apply(fields: (name: String, value: String)*): Headers = from(fields.toVector)
 
   def from(fields: Vector[(name: String, value: String)]): Headers = {
-    fields.foreach { case (name, value) => validate(name, value) }
+    var index = 0
+    while (index < fields.length) {
+      val field = fields(index)
+      validate(field.name, field.value)
+      index += 1
+    }
     new Headers(fields)
   }
+
+  /** Fields used as given, without checking names and values here. The server still validates every response field
+    * while it serializes the head, so an invalid field cannot reach the wire: the response fails before anything is
+    * committed and the client receives a 500. For adapters whose own header model already holds the fields, to skip a
+    * second validation pass per response. Prefer `from` elsewhere: it reports an invalid field where it was built.
+    */
+  def unchecked(fields: Vector[(name: String, value: String)]): Headers = new Headers(fields)
 
   /** Fields the request or trailer parser already validated through `HttpSyntax.field`. */
   private[potateh] def trusted(fields: Vector[(name: String, value: String)]): Headers = new Headers(fields)

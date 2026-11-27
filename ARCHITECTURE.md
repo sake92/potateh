@@ -66,6 +66,11 @@ Before commitment, exchange failure produces a 500 unless a body-read failure
 already selected a protocol error; after commitment it closes the connection
 without a second response. Parser errors and failures outside the exchange are
 not delivered to this callback.
+The response-head writer validates every response field name and value while it
+serializes them, so it is the one check that guards the wire. `Headers.from`
+also validates eagerly, to report errors where fields are built. Adapters with
+their own header model use `Headers.unchecked`, so an invalid field fails at
+serialization, before commitment, as a 500.
 
 `Server.stop()` stops admission, closes idle/head-reading connections, allows
 active exchanges the configured shutdown grace, then closes remaining sockets.

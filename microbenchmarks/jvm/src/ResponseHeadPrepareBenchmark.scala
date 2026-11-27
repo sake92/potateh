@@ -11,6 +11,7 @@ class ResponseHeadPrepareBenchmark {
   @Param(Array("arena_text", "typical_json", "many_headers"))
   var shape: String = ""
   private var response: Response = null
+  private var fields: Vector[(name: String, value: String)] = Vector.empty
   private val sink = new CountingOutput
   private val head = new ResponseHeadWriter.HeadBuffer
 
@@ -31,10 +32,29 @@ class ResponseHeadPrepareBenchmark {
       case _ =>
         Response(headers = Headers.from((0 until 12).map(i => (name = s"X-Header-$i", value = s"value-$i")).toVector))
     }
+    fields = response.headers.fields
   }
 
   @Benchmark def prepareAndWrite(): Long = {
     ResponseHeadWriter.prepareInto("GET", "HTTP/1.1", response, false, head)
+    head.writeTo(sink)
+    sink.count
+  }
+
+  /** As an adapter such as Sharaf does it: build the Headers from its own fields per response, then write. Header
+    * validation, in Headers.from or in the writer, is all inside the measurement.
+    */
+  @Benchmark def buildAndWrite(): Long = {
+    val built = response.withHeaders(Headers.from(fields))
+    ResponseHeadWriter.prepareInto("GET", "HTTP/1.1", built, false, head)
+    head.writeTo(sink)
+    sink.count
+  }
+
+  /** As buildAndWrite, through Headers.unchecked: the writer's validation only. */
+  @Benchmark def buildUncheckedAndWrite(): Long = {
+    val built = response.withHeaders(Headers.unchecked(fields))
+    ResponseHeadWriter.prepareInto("GET", "HTTP/1.1", built, false, head)
     head.writeTo(sink)
     sink.count
   }

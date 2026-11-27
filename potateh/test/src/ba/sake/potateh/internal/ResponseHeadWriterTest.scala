@@ -158,6 +158,9 @@ class ResponseHeadWriterTest extends munit.FunSuite {
       )
     ) {
       intercept[IllegalArgumentException](Headers(name -> value))
+      intercept[IllegalArgumentException](
+        prepare("GET", "HTTP/1.1", Response(headers = Headers.unchecked(Vector(name -> value))), false)
+      )
     }
     for (status <- List(99, 100, 101, 199, 600)) {
       intercept[IllegalArgumentException](
