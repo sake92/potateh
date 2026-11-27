@@ -304,6 +304,7 @@ private[potateh] final class BlockingServer(
       boundary {
         socket.setTcpNoDelay(true)
         val readTimeout = ReadTimeout(socket)
+        val responseHead = new ResponseHeadWriter.HeadBuffer
         val input = new ConnectionInput(
           readTimeout,
           socket.getInputStream(),
@@ -361,6 +362,7 @@ private[potateh] final class BlockingServer(
                 reuse = new Exchange(
                   socket,
                   readTimeout,
+                  responseHead,
                   connection.localAddress,
                   connection.remoteAddress,
                   input,

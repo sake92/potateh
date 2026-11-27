@@ -24,6 +24,9 @@ private[potateh] object ResponseHeadWriter {
       closes: Boolean
   )
 
+  /** How the body follows a head serialized into a [[HeadBuffer]]. */
+  final case class Plan(framing: Framing, closes: Boolean)
+
   @volatile private var cachedDateSecond = Long.MinValue
   @volatile private var cachedDate = ""
 
@@ -40,8 +43,23 @@ private[potateh] object ResponseHeadWriter {
       response: Response,
       close: Boolean
   ): Prepared = {
+    val head = new HeadBuffer()
+    val plan = prepareInto(method, version, response, close, head)
+    Prepared(head.toByteArray(), plan.framing, plan.closes)
+  }
+
+  /** Validates the response and serializes its head into `head`, replacing what it held. Nothing reaches the wire, so a
+    * failure leaves the connection uncommitted. The bytes stay valid until the next call with the same buffer.
+    */
+  def prepareInto(
+      method: String,
+      version: String,
+      response: Response,
+      close: Boolean,
+      head: HeadBuffer
+  ): Plan = {
     val status = response.status
-    val hasDate = validateResponse(method, response)
+    validateStatus(method, status)
     val forbidden = status == 204
     val metadata = method == "HEAD" || status == 304
     val size = {
@@ -50,19 +68,33 @@ private[potateh] object ResponseHeadWriter {
     }
     val framing = selectFraming(forbidden, metadata, status, size, version)
     val closes = close || framing == CloseDelimited
-    val head = new HeadBytes()
+    head.reset()
     head.appendAscii(version)
     head.append(' ')
-    head.appendAscii(status.toString)
+    head.appendLong(status)
     head.append(' ')
     head.appendAscii(reason(status))
     head.appendAscii("\r\n")
-    response.headers.fields.foreach { case (name, value) =>
+    // One pass both checks engine-managed fields and serializes; a failure here has written only to the buffer.
+    var hasDate = false
+    val fields = response.headers.fields
+    var index = 0
+    while (index < fields.length) {
+      val field = fields(index)
+      val name = field.name
+      require(
+        !isEngineManagedHeader(name) ||
+          (status == 426 && name.length == 7 && HttpSyntax.equalsIgnoreCaseAscii(name, "Upgrade")),
+        "Engine owns framing and connection headers"
+      )
+      if (!hasDate && name.length == 4 && HttpSyntax.equalsIgnoreCaseAscii(name, "Date")) hasDate = true
       head.appendHttp(name)
       head.appendAscii(": ")
-      head.appendHttp(value)
+      head.appendHttp(field.value)
       head.appendAscii("\r\n")
+      index += 1
     }
+    if (status == 426) validateUpgrade(response.headers)
     if (!hasDate) {
       head.appendAscii("Date: ")
       head.appendAscii(currentHttpDate())
@@ -73,7 +105,7 @@ private[potateh] object ResponseHeadWriter {
       else {
         size.foreach { value =>
           head.appendAscii("Content-Length: ")
-          head.appendAscii(value.toString)
+          head.appendLong(value)
           head.appendAscii("\r\n")
         }
       }
@@ -89,11 +121,10 @@ private[potateh] object ResponseHeadWriter {
       head.appendAscii("Connection: keep-alive\r\n")
     }
     head.appendAscii("\r\n")
-    Prepared(head.result(), framing, closes)
+    Plan(framing, closes)
   }
 
-  private def validateResponse(method: String, response: Response): Boolean = {
-    val status = response.status
+  private def validateStatus(method: String, status: Int): Unit = {
     require(
       status >= 200 && status <= 599,
       "Callback must return a final response"
@@ -102,29 +133,20 @@ private[potateh] object ResponseHeadWriter {
       method != "CONNECT" || status < 200 || status >= 300,
       "Tunnels are unsupported"
     )
-    var hasDate = false
-    response.headers.fields.foreach { case (key, _) =>
-      val managed = isEngineManagedHeader(key)
-      require(
-        !managed || (status == 426 && key.length == 7 && HttpSyntax.equalsIgnoreCaseAscii(key, "Upgrade")),
-        "Engine owns framing and connection headers"
-      )
-      if (!hasDate && key.length == 4 && HttpSyntax.equalsIgnoreCaseAscii(key, "Date")) hasDate = true
-    }
-    if (status == 426) {
-      val protocols = HttpSyntax.listElements(response.headers.all("Upgrade")).getOrElse(Vector.empty)
-      require(
-        protocols.nonEmpty && protocols.forall { protocol =>
-          val slash = protocol.indexOf('/')
-          val name = if (slash < 0) protocol else protocol.substring(0, slash)
-          val version = if (slash < 0) None else Some(protocol.substring(slash + 1))
-          HttpSyntax.isTokenName(name) &&
-          version.forall(HttpSyntax.isTokenName)
-        },
-        "426 requires valid Upgrade protocols"
-      )
-    }
-    hasDate
+  }
+
+  private def validateUpgrade(headers: Headers): Unit = {
+    val protocols = HttpSyntax.listElements(headers.all("Upgrade")).getOrElse(Vector.empty)
+    require(
+      protocols.nonEmpty && protocols.forall { protocol =>
+        val slash = protocol.indexOf('/')
+        val name = if (slash < 0) protocol else protocol.substring(0, slash)
+        val version = if (slash < 0) None else Some(protocol.substring(slash + 1))
+        HttpSyntax.isTokenName(name) &&
+        version.forall(HttpSyntax.isTokenName)
+      },
+      "426 requires valid Upgrade protocols"
+    )
   }
 
   private def selectFraming(
@@ -361,18 +383,50 @@ private[potateh] object ResponseHeadWriter {
     case _   => ""
   }
 
-  private final class HeadBytes {
-    private var bytes = new Array[Byte](256)
+  /** A reusable response-head buffer, one per connection. */
+  final class HeadBuffer {
+    private var bytes = new Array[Byte](HeadBuffer.InitialCapacity)
     private var length = 0
 
-    def append(value: Char): Unit = {
+    def writeTo(output: OutputStream): Unit = output.write(bytes, 0, length)
+
+    def toByteArray(): Array[Byte] = java.util.Arrays.copyOf(bytes, length)
+
+    private[ResponseHeadWriter] def reset(): Unit = {
+      // Do not pin a buffer grown by one unusually large head for the rest of the connection.
+      if (bytes.length > HeadBuffer.RetainedCapacity) bytes = new Array[Byte](HeadBuffer.InitialCapacity)
+      length = 0
+    }
+
+    private[ResponseHeadWriter] def appendLong(value: Long): Unit = {
+      if (value < 0) appendAscii(value.toString)
+      else {
+        var digits = 1
+        var rest = value / 10
+        while (rest != 0) {
+          digits += 1
+          rest /= 10
+        }
+        ensure(digits)
+        var remaining = value
+        var index = length + digits - 1
+        while (index >= length) {
+          bytes(index) = ('0' + (remaining % 10)).toByte
+          remaining /= 10
+          index -= 1
+        }
+        length += digits
+      }
+    }
+
+    private[ResponseHeadWriter] def append(value: Char): Unit = {
       val byte = if (value <= 0xff) value.toByte else '?'.toByte
       ensure(1)
       bytes(length) = byte
       length += 1
     }
 
-    def appendAscii(value: String): Unit = {
+    private[ResponseHeadWriter] def appendAscii(value: String): Unit = {
       ensure(value.length)
       var index = 0
       while (index < value.length) {
@@ -382,7 +436,7 @@ private[potateh] object ResponseHeadWriter {
       }
     }
 
-    def appendHttp(value: String): Unit = {
+    private[ResponseHeadWriter] def appendHttp(value: String): Unit = {
       ensure(value.length)
       var index = 0
       while (index < value.length) {
@@ -393,8 +447,6 @@ private[potateh] object ResponseHeadWriter {
       }
     }
 
-    def result(): Array[Byte] = java.util.Arrays.copyOf(bytes, length)
-
     private def ensure(additional: Int): Unit = {
       val required = length + additional
       if (required > bytes.length) {
@@ -403,6 +455,11 @@ private[potateh] object ResponseHeadWriter {
         bytes = java.util.Arrays.copyOf(bytes, capacity)
       }
     }
+  }
+
+  object HeadBuffer {
+    private val InitialCapacity = 256
+    private val RetainedCapacity = 16 * 1024
   }
 
 }

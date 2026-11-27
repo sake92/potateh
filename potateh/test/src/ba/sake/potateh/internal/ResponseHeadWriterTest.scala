@@ -230,4 +230,42 @@ class ResponseHeadWriterTest extends munit.FunSuite {
     assertEquals(text(sink.toByteArray), "1\r\nx\r\n")
     escaped.foreach(out => intercept[IOException](out.write('y')))
   }
+
+  test("a reused head buffer holds only the latest head and survives a failed preparation") {
+    val buffer = new HeadBuffer
+    def written(): String = {
+      val out = new ByteArrayOutputStream
+      buffer.writeTo(out)
+      text(out.toByteArray)
+    }
+    val large = Response(headers = Headers("Date" -> date, "X-Large" -> ("v" * 20000)))
+    prepareInto("GET", "HTTP/1.1", large, false, buffer)
+    assert(written().contains("X-Large: " + ("v" * 20000) + "\r\n"))
+    val sized = {
+      Response(headers = Headers("Date" -> date), body = ResponseBody.bytes(new Array[Byte](1234567890 % 100000)))
+    }
+    val plan = prepareInto("GET", "HTTP/1.1", sized, false, buffer)
+    assertEquals(plan, Plan(FixedLength(67890), false))
+    assertEquals(written(), "HTTP/1.1 200 OK\r\nDate: " + date + "\r\nContent-Length: 67890\r\n\r\n")
+    intercept[IllegalArgumentException] {
+      prepareInto("GET", "HTTP/1.1", Response(headers = Headers("Content-Length" -> "1")), false, buffer)
+    }
+    val empty = prepareInto("GET", "HTTP/1.0", Response(headers = Headers("Date" -> date)), true, buffer)
+    assertEquals(empty, Plan(FixedLength(0), true))
+    assertEquals(written(), "HTTP/1.0 200 OK\r\nDate: " + date + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+  }
+
+  test("writes content lengths and statuses without changing their digits") {
+    for (length <- List(0L, 7L, 10L, 99L, 100L, 4096L, Int.MaxValue.toLong + 1, Long.MaxValue)) {
+      val response = Response(
+        599,
+        Headers("Date" -> date),
+        ResponseBody.Writer(Some(length))(_ => ())
+      )
+      assertEquals(
+        text(prepare("GET", "HTTP/1.1", response, false).bytes),
+        s"HTTP/1.1 599 \r\nDate: $date\r\nContent-Length: $length\r\n\r\n"
+      )
+    }
+  }
 }

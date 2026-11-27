@@ -14,6 +14,7 @@ import ba.sake.potateh.*
 private[potateh] final class Exchange(
     socket: Socket,
     readTimeout: ReadTimeout,
+    responseHead: ResponseHeadWriter.HeadBuffer,
     localAddress: InetSocketAddress,
     remoteAddress: InetSocketAddress,
     input: InputStream,
@@ -224,14 +225,15 @@ private[potateh] final class Exchange(
     val response = handle(request)
     failure.foreach(throw _)
     // A writer may consume the body, but headers must commit to closure before it runs.
-    val prepared = ResponseHeadWriter.prepare(
+    val prepared = ResponseHeadWriter.prepareInto(
       head.method,
       head.version,
       response,
-      !persistent || !complete
+      !persistent || !complete,
+      responseHead
     )
     committed = true
-    transport.write(prepared.bytes)
+    responseHead.writeTo(transport)
     ResponseHeadWriter.writeBody(
       transport,
       response.body,
@@ -246,11 +248,9 @@ private[potateh] final class Exchange(
 
   private def reject(code: Int): Unit = {
     if (!committed) {
-      val prepared = {
-        ResponseHeadWriter.prepare("GET", head.version, Response(code), true)
-      }
+      ResponseHeadWriter.prepareInto("GET", head.version, Response(code), true, responseHead)
       committed = true
-      transport.write(prepared.bytes)
+      responseHead.writeTo(transport)
       transport.flush()
     }
   }
