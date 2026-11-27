@@ -38,10 +38,21 @@ private[potateh] object HttpSyntax {
     var nameIndex = 0
     while nameIndex < colon && isToken(line.charAt(nameIndex)) do nameIndex += 1
     if (nameIndex != colon) break(None)
-    val value = line.substring(colon + 1)
-    if (!isFieldValue(value)) break(None)
-    Some((name = line.substring(0, colon), value = trimOws(value)))
+    var start = colon + 1
+    var end = line.length
+    var index = start
+    while (index < end) {
+      if (!isFieldValueChar(line.charAt(index))) break(None)
+      index += 1
+    }
+    while (start < end && isOws(line.charAt(start))) start += 1
+    while (end > start && isOws(line.charAt(end - 1))) end -= 1
+    Some((name = line.substring(0, colon), value = line.substring(start, end)))
   }
+
+  private def isOws(c: Char): Boolean = c == ' ' || c == '\t'
+
+  private def isFieldValueChar(c: Char): Boolean = c == '\t' || (c >= ' ' && c != 127 && c <= 255)
 
   def trimOws(value: String): String = {
     var start = 0
@@ -79,7 +90,7 @@ private[potateh] object HttpSyntax {
     var valid = true
     while index < value.length && valid do {
       val c = value.charAt(index)
-      if (c != '\t' && (c < ' ' || c == 127 || c > 255)) valid = false
+      if (!isFieldValueChar(c)) valid = false
       index += 1
     }
     valid

@@ -2,6 +2,7 @@ package ba.sake.potateh.internal
 
 import java.io.{IOException, InputStream}
 import java.net.SocketTimeoutException
+import java.nio.charset.StandardCharsets.ISO_8859_1
 
 /** Buffers connection reads so request-head parsing does not perform one socket read and two clock reads per byte.
   * Bytes read ahead remain available to the request body and subsequent pipelined requests.
@@ -55,6 +56,27 @@ private[potateh] final class ConnectionInput(
     } else {
       beforeBlockingRead()
       source.read(bytes, offset, length)
+    }
+  }
+
+  /** The line whose first byte the preceding `read()` returned, when its CRLF is already buffered and its content is at
+    * most `maximum` bytes. Consumes through the CRLF and decodes Latin-1, as one `toChar` per byte would. Returns null
+    * without consuming anything otherwise, including at a bare LF, so the caller's byte loop handles every edge and
+    * error case.
+    */
+  def bufferedLine(first: Int, maximum: Int): String | Null = {
+    val start = position - 1
+    if (start < 0 || (buffer(start) & 0xff) != first) null
+    else {
+      // A CR at start + maximum still ends a line of exactly `maximum` bytes.
+      val end = math.min(limit, start.toLong + maximum + 1).toInt
+      var index = position
+      while (index < end && buffer(index) != '\r' && buffer(index) != '\n') index += 1
+      if (index < end && index + 1 < limit && buffer(index) == '\r' && buffer(index + 1) == '\n') {
+        val line = new String(buffer, start, index - start, ISO_8859_1)
+        position = index + 2
+        line
+      } else null
     }
   }
 

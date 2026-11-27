@@ -350,6 +350,23 @@ class RequestHeadParserTest extends munit.FunSuite {
     assertEquals(read(pipeline), None)
   }
 
+  test("connectionInputFastPathMatchesTheByteLoopAtEveryLineEdge") {
+    val limits = Limits(maxRequestLineBytes = 20, maxHeaderLineBytes = 12)
+    val requestLines = List("GET / HTTP/1.1", "GET /" + ("a" * 6) + " HTTP/1.1", "GET /" + ("a" * 7) + " HTTP/1.1")
+    val fieldLines = List("X: " + ("v" * 9), "X: " + ("v" * 10), "X:\u00ff\u0080", "X: a\u007fb", "X: a\tb ")
+    val endings = List("\r\n", "\n", "\r", "\rx", "")
+    for {
+      requestLine <- requestLines
+      field <- fieldLines
+      ending <- endings
+    } {
+      outcomes(requestLine + "\r\nHost: h\r\n" + field + ending + "\r\n", limits)
+      outcomes(requestLine + ending + "Host: h\r\n\r\n", limits)
+    }
+    outcomes(("A" * 25) + "\r\n\r\n", limits)
+    outcomes("GET /next HTTP/1.1\r\nHost: h\r\n\r\n" * 3, limits)
+  }
+
   test("handlesEveryFragmentBoundary") {
     val head = request("Content-Length: 3\r\nX-Test: abc\r\n", "POST")
     val bytes = {
@@ -382,8 +399,31 @@ class RequestHeadParserTest extends munit.FunSuite {
     new ByteArrayInputStream(wire.getBytes(ISO_8859_1))
   }
 
+  // ConnectionInput reads lines straight from its buffer when the CRLF is buffered and falls back to the byte loop
+  // otherwise. Small capacities force lines across buffer ends; a plain stream always takes the byte loop.
+  private val capacities = List(1, 2, 3, 7, 16, 8192)
+
+  private def outcome(input: InputStream, limits: Limits): Either[(Int, String), Option[RequestHead]] = {
+    try Right(read(input, limits))
+    catch { case error: ParseException => Left((error.responseCode, error.getMessage)) }
+  }
+
+  /** The plain-stream outcome, after checking every ConnectionInput capacity agrees with it. */
+  private def outcomes(wire: String, limits: Limits): Either[(Int, String), Option[RequestHead]] = {
+    val expected = outcome(stream(wire), limits)
+    capacities.foreach { capacity =>
+      val input = new ConnectionInput(new ReadTimeout(_ => ()), stream(wire), capacity)
+      assertEquals(outcome(input, limits), expected, s"capacity $capacity for $wire")
+    }
+    expected
+  }
+
   private def parse(wire: String, limits: Limits = Limits()): RequestHead = {
-    read(stream(wire), limits).get
+    outcomes(wire, limits) match {
+      case Right(Some(head))     => head
+      case Right(None)           => fail("Unexpected EOF: " + wire)
+      case Left((code, message)) => fail(s"Unexpected rejection $code ($message): $wire")
+    }
   }
 
   private def rejected(
@@ -391,12 +431,9 @@ class RequestHeadParserTest extends munit.FunSuite {
       code: Int,
       limits: Limits = Limits()
   ): Unit = {
-    try {
-      parse(wire, limits)
-      fail("Expected rejection: " + wire)
-    } catch {
-      case error: ParseException =>
-        assertEquals(error.responseCode, code, "Response code for " + wire)
+    outcomes(wire, limits) match {
+      case Left((actual, _)) => assertEquals(actual, code, "Response code for " + wire)
+      case Right(_)          => fail("Expected rejection: " + wire)
     }
   }
 

@@ -138,6 +138,22 @@ private[potateh] object RequestHeadParser {
       errorCode: Int,
       requestLine: Boolean = false
   ): String = {
+    val buffered = input match {
+      case connection: ConnectionInput if first != '\r' && first != '\n' && first != -1 =>
+        connection.bufferedLine(first, maximum)
+      case _ => null
+    }
+    if (buffered != null) buffered
+    else readLineByByte(input, first, maximum, errorCode, requestLine)
+  }
+
+  private def readLineByByte(
+      input: InputStream,
+      first: Int,
+      maximum: Int,
+      errorCode: Int,
+      requestLine: Boolean
+  ): String = {
     val result = new java.lang.StringBuilder()
     var next = first
     while (next != '\r') {
