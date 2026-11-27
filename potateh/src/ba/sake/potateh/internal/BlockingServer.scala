@@ -305,6 +305,16 @@ private[potateh] final class BlockingServer(
         socket.setTcpNoDelay(true)
         val readTimeout = ReadTimeout(socket)
         val responseHead = new ResponseHeadWriter.HeadBuffer
+        val requestFields = new RequestHeadParser.FieldBuffer
+        val headLimits = {
+          val limits = config.limits
+          RequestHeadParser.Limits(
+            limits.maxRequestLineBytes,
+            limits.maxHeaderLineBytes,
+            limits.maxHeaderSectionBytes,
+            limits.maxHeaderCount
+          )
+        }
         val input = new ConnectionInput(
           readTimeout,
           socket.getInputStream(),
@@ -328,17 +338,8 @@ private[potateh] final class BlockingServer(
           }
           first = false
           input.beginHeadDeadline(deadline)
-          val limits = config.limits
           val head = try {
-            RequestHeadParser.read(
-              input,
-              RequestHeadParser.Limits(
-                limits.maxRequestLineBytes,
-                limits.maxHeaderLineBytes,
-                limits.maxHeaderSectionBytes,
-                limits.maxHeaderCount
-              )
-            )
+            RequestHeadParser.read(input, headLimits, requestFields)
           } catch {
             case error: RequestHeadParser.ParseException =>
               reject(socket, output, error.responseCode)

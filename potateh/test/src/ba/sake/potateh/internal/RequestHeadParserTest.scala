@@ -391,6 +391,28 @@ class RequestHeadParserTest extends munit.FunSuite {
     }
   }
 
+  test("reusedFieldBufferGivesEachHeadItsOwnFields") {
+    val fields = new FieldBuffer(initialCapacity = 1)
+    val many = (1 to 40).map(i => s"X-$i: $i\r\n").mkString
+    val wire = "GET / HTTP/1.1\r\nHost: a\r\nX: 1\r\n\r\n" +
+      "GET / HTTP/1.1\r\nHost: b\r\n" + many + "\r\n" +
+      "GET / HTTP/1.0\r\n\r\n" +
+      "GET / HTTP/1.1\r\nHost: c\r\n\r\n" +
+      "GET / HTTP/1.1\r\nHost: d\r\nBad\r\n\r\n"
+    val input = stream(wire)
+    val first = read(input, Limits(), fields).get.headers
+    val second = read(input, Limits(), fields).get.headers
+    val third = read(input, Limits(), fields).get.headers
+    val fourth = read(input, Limits(), fields).get.headers
+    assertEquals(first, Vector("Host" -> "a", "X" -> "1"))
+    assertEquals(second, ("Host" -> "b") +: (1 to 40).map(i => s"X-$i" -> i.toString).toVector)
+    assertEquals(third, Vector.empty)
+    assertEquals(fourth, Vector("Host" -> "c"))
+    intercept[ParseException](read(input, Limits(), fields))
+    // A failed parse leaves fields behind; the next head must not see them.
+    assertEquals(read(stream("GET / HTTP/1.1\r\nHost: e\r\n\r\n"), Limits(), fields).get.headers, Vector("Host" -> "e"))
+  }
+
   private def request(fields: String, method: String = "GET"): String = {
     method + " / HTTP/1.1\r\nHost: example.org\r\n" + fields + "\r\n"
   }

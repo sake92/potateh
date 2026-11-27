@@ -2,6 +2,7 @@ package ba.sake.potateh.internal
 
 import java.io.{IOException, InputStream}
 
+import scala.collection.immutable.ArraySeq
 import scala.util.boundary
 
 import boundary.break
@@ -40,6 +41,36 @@ private[potateh] object RequestHeadParser {
       framing: BodyFraming
   )
 
+  /** Collects one head's fields. The server keeps one per connection, so a request allocates only its exact-size header
+    * array: a Vector of at most 32 elements is a Vector1 over that array. Owned by the connection worker.
+    */
+  final class FieldBuffer(initialCapacity: Int = 16) {
+    require(initialCapacity > 0)
+    private var fields = new Array[AnyRef](initialCapacity)
+    private var size = 0
+
+    private[RequestHeadParser] def clear(): Unit = {
+      java.util.Arrays.fill(fields, 0, size, null)
+      size = 0
+    }
+
+    private[RequestHeadParser] def add(field: (name: String, value: String)): Unit = {
+      if (size == fields.length) fields = java.util.Arrays.copyOf(fields, size * 2)
+      fields(size) = field.asInstanceOf[AnyRef]
+      size += 1
+    }
+
+    private[RequestHeadParser] def result(): Vector[(name: String, value: String)] = {
+      if (size == 0) Vector.empty
+      else {
+        val exact = java.util.Arrays.copyOf(fields, size)
+        clear()
+        // An ArraySeq over an Array[AnyRef] of at most 32 elements becomes the Vector's own storage, without a copy.
+        Vector.from(ArraySeq.unsafeWrapArray(exact)).asInstanceOf[Vector[(name: String, value: String)]]
+      }
+    }
+  }
+
   final class ParseException(val responseCode: Int, message: String) extends IOException(message)
 
   /** None means EOF before any request bytes. Limits count wire octets: line limits exclude CRLF; section limits
@@ -47,8 +78,10 @@ private[potateh] object RequestHeadParser {
     */
   def read(
       input: InputStream,
-      limits: Limits = Limits()
+      limits: Limits = Limits(),
+      fields: FieldBuffer = new FieldBuffer()
   ): Option[RequestHead] = boundary {
+    fields.clear()
     var first = input.read()
     if (first == -1) break(None)
     if (first == '\r') {
@@ -70,7 +103,6 @@ private[potateh] object RequestHeadParser {
     val version = parseVersion(line.substring(lastSpace + 1))
     RequestTargetValidation.validateTarget(method, target)
 
-    val fields = Vector.newBuilder[(name: String, value: String)]
     var host: String = null
     var hostCount = 0
     var contentLength: String = null
@@ -91,7 +123,7 @@ private[potateh] object RequestHeadParser {
         val parsed = {
           HttpSyntax.field(field).getOrElse(fail(400, "Invalid header field"))
         }
-        fields += parsed
+        fields.add(parsed)
         val name = parsed.name
         if (name.length == 4 && HttpSyntax.equalsIgnoreCaseAscii(name, "Host")) {
           host = parsed.value

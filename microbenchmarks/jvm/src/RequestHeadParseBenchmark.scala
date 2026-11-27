@@ -13,6 +13,8 @@ class RequestHeadParseBenchmark {
   @Param(Array("arena", "browser"))
   var shape: String = ""
   private var input: ConnectionInput = null
+  private val limits = RequestHeadParser.Limits()
+  private val fields = new RequestHeadParser.FieldBuffer
   private var headers: Vector[(name: String, value: String)] = Vector.empty
 
   @Setup def prepare(): Unit = {
@@ -29,8 +31,8 @@ class RequestHeadParseBenchmark {
     headers = RequestHeadParser.read(input).get.headers
   }
 
-  /** One full head: line reading, field split, target and Host validation. */
-  @Benchmark def parse(): Option[RequestHeadParser.RequestHead] = RequestHeadParser.read(input)
+  /** One full head: line reading, field split, target and Host validation, with the per-connection field buffer. */
+  @Benchmark def parse(): Option[RequestHeadParser.RequestHead] = RequestHeadParser.read(input, limits, fields)
 
   /** The validation Exchange used to repeat on parsed headers, for reference against Headers.trusted. */
   @Benchmark def revalidate(): Headers = Headers.from(headers)
