@@ -60,6 +60,7 @@ class ResponseLifecycleTest extends munit.FunSuite {
       )
       val exchange = new Exchange(
         socket,
+        ReadTimeout(socket),
         new InetSocketAddress("127.0.0.1", 8080),
         new InetSocketAddress("127.0.0.1", 54321),
         input,

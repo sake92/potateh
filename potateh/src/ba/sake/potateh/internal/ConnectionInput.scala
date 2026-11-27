@@ -1,13 +1,13 @@
 package ba.sake.potateh.internal
 
 import java.io.{IOException, InputStream}
-import java.net.{Socket, SocketTimeoutException}
+import java.net.SocketTimeoutException
 
 /** Buffers connection reads so request-head parsing does not perform one socket read and two clock reads per byte.
   * Bytes read ahead remain available to the request body and subsequent pipelined requests.
   */
 private[potateh] final class ConnectionInput(
-    socket: Socket,
+    readTimeout: ReadTimeout,
     source: InputStream,
     capacity: Int = 8192,
     beforeBlockingRead: () => Unit = () => ()
@@ -20,7 +20,7 @@ private[potateh] final class ConnectionInput(
   private var deadlineNanos = 0L
 
   def peek(timeoutMillis: Int): Int = {
-    socket.setSoTimeout(timeoutMillis)
+    readTimeout.set(timeoutMillis)
     deadlineNanos = 0L
     if (ensureBuffered()) buffer(position) & 0xff else -1
   }
@@ -99,7 +99,7 @@ private[potateh] final class ConnectionInput(
       if (remaining <= 0) {
         throw new SocketTimeoutException("Request head deadline exceeded")
       }
-      socket.setSoTimeout(math.max(1L, (remaining + 999999L) / 1000000L).toInt)
+      readTimeout.set(math.max(1L, (remaining + 999999L) / 1000000L).toInt)
     }
   }
 }

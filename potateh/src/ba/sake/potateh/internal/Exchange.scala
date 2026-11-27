@@ -13,6 +13,7 @@ import ba.sake.potateh.*
 /** All mutable exchange state belongs to its connection worker. */
 private[potateh] final class Exchange(
     socket: Socket,
+    readTimeout: ReadTimeout,
     localAddress: InetSocketAddress,
     remoteAddress: InetSocketAddress,
     input: InputStream,
@@ -134,7 +135,7 @@ private[potateh] final class Exchange(
           output.flush()
           continued = true
         }
-        socket.setSoTimeout(
+        readTimeout.set(
           math.max(1L, config.timeouts.bodyReadTimeout.toMillis).toInt
         )
         operation
