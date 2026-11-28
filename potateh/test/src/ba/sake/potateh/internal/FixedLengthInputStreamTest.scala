@@ -266,6 +266,66 @@ class FixedLengthInputStreamTest extends munit.FunSuite {
     assertEquals(RequestHeadParser.read(source).get.target, "/next")
   }
 
+  test("transferToWritesExactlyTheBodyThroughConnectionInputAndLeavesTheNextRequest") {
+    val payload = Array.tabulate[Byte](100_000)(index => (index % 251).toByte)
+    val next = "GET /next HTTP/1.1\r\nHost: x\r\n\r\n".getBytes(ISO_8859_1)
+    val fragmented = new ByteArrayInputStream(payload ++ next) {
+      override def read(b: Array[Byte], off: Int, len: Int): Int = super.read(b, off, math.min(len, 777))
+    }
+    for (capacity <- List(1, 7, 8192)) {
+      fragmented.reset()
+      val source = new ConnectionInput(new ReadTimeout(_ => ()), fragmented, capacity)
+      // A byte read first leaves the rest of the buffer for transferTo to write directly.
+      val body = new FixedLengthInputStream(source, payload.length)
+      assertEquals(body.read(), payload(0) & 0xff)
+      val out = new java.io.ByteArrayOutputStream
+      assertEquals(body.transferTo(out), payload.length - 1L)
+      assert(java.util.Arrays.equals(out.toByteArray, payload.drop(1)), s"capacity $capacity")
+      assert(body.isComplete)
+      assertEquals(body.transferTo(out), 0L)
+      assertEquals(RequestHeadParser.read(source).get.target, "/next")
+    }
+  }
+
+  test("transferToWorksOnAnyInputStream") {
+    val source = stream("abcdeGET /next HTTP/1.0\r\n\r\n")
+    val body = new FixedLengthInputStream(source, 5)
+    val out = new java.io.ByteArrayOutputStream
+    assertEquals(body.transferTo(out), 5L)
+    assertEquals(new String(out.toByteArray, ISO_8859_1), "abcde")
+    assertEquals(RequestHeadParser.read(source).get.target, "/next")
+  }
+
+  test("transferToOnATruncatedBodyFailsAndStaysFailed") {
+    for (connection <- List(false, true)) {
+      val raw = new ByteArrayInputStream("abc".getBytes(ISO_8859_1))
+      val source = if (connection) new ConnectionInput(new ReadTimeout(_ => ()), raw) else raw
+      val body = new FixedLengthInputStream(source, 10)
+      val out = new java.io.ByteArrayOutputStream
+      intercept[EOFException](body.transferTo(out))
+      assertEquals(new String(out.toByteArray, ISO_8859_1), "abc")
+      assert(!body.isComplete)
+      intercept[EOFException](body.read())
+    }
+  }
+
+  test("transferToOutputFailuresPropagateWithoutFailingTheBody") {
+    for (connection <- List(false, true)) {
+      val raw = new ByteArrayInputStream("abcdef".getBytes(ISO_8859_1))
+      val source = if (connection) new ConnectionInput(new ReadTimeout(_ => ()), raw) else raw
+      val body = new FixedLengthInputStream(source, 6)
+      val broken = new java.io.OutputStream {
+        override def write(value: Int): Unit = throw new IOException("client gone")
+        override def write(bytes: Array[Byte], offset: Int, length: Int): Unit = throw new IOException("client gone")
+      }
+      assertEquals(intercept[IOException](body.transferTo(broken)).getMessage, "client gone")
+      // Only the write failed, so the body is not failed. From ConnectionInput the unwritten bytes stay unconsumed;
+      // from another stream they were already read into the scratch buffer.
+      val next = body.read()
+      if (connection) assertEquals(next, 'a'.toInt) else assertEquals(next, -1)
+    }
+  }
+
   test("readNBytesStopsAtTheRequestedCountOrTheBodyEnd") {
     val source = stream("abcdeGET /next HTTP/1.0\r\n\r\n")
     val body = new FixedLengthInputStream(source, 5)

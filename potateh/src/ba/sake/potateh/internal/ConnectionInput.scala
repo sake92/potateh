@@ -1,6 +1,6 @@
 package ba.sake.potateh.internal
 
-import java.io.{IOException, InputStream}
+import java.io.{IOException, InputStream, OutputStream}
 import java.net.SocketTimeoutException
 import java.nio.charset.StandardCharsets.ISO_8859_1
 
@@ -80,6 +80,24 @@ private[potateh] final class ConnectionInput(
         line
       } else null
     }
+  }
+
+  /** Bytes read ahead and not yet consumed. */
+  def buffered: Int = limit - position
+
+  /** Refills the empty buffer with one source read, as `read()` would; false at EOF. */
+  def fill(): Boolean = ensureBuffered()
+
+  /** Writes up to `maximum` buffered bytes straight from the buffer to `out`, then consumes them. Bytes stay unconsumed
+    * if `out` fails.
+    */
+  def writeBuffered(out: OutputStream, maximum: Int): Int = {
+    val count = math.min(maximum, limit - position)
+    if (count > 0) {
+      out.write(buffer, position, count)
+      position += count
+    }
+    count
   }
 
   override def skip(count: Long): Long = {

@@ -92,6 +92,12 @@ private[potateh] final class Exchange(
     }
     override def read(): Int = consume(framed.read())
     override def readAllBytes(): Array[Byte] = consume(framed.readAllBytes())
+    override def transferTo(out: OutputStream): Long = {
+      if (out == null) throw new NullPointerException("out")
+      // A failure of `out` is the caller's, not a request-body error: it must escape consume's 400 handling.
+      try consume(framed.transferTo(new Exchange.TaggedOutput(out)))
+      catch { case failure: Exchange.OutputFailure => throw failure.cause }
+    }
     override def readNBytes(length: Int): Array[Byte] = {
       if (length < 0) throw new IllegalArgumentException("length < 0")
       if (length == 0) {
@@ -257,5 +263,29 @@ private[potateh] final class Exchange(
 
   private def closeSocket(): Unit = try socket.close()
   catch { case _: IOException => () }
+
+}
+
+private object Exchange {
+
+  /** An IOException of the caller's output during `transferTo`, carried past the request-body error handling. */
+  final class OutputFailure(val cause: IOException) extends RuntimeException(cause)
+
+  final class TaggedOutput(out: OutputStream) extends OutputStream {
+    override def write(value: Int): Unit = {
+      try out.write(value)
+      catch { case error: IOException => throw new OutputFailure(error) }
+    }
+
+    override def write(bytes: Array[Byte], offset: Int, length: Int): Unit = {
+      try out.write(bytes, offset, length)
+      catch { case error: IOException => throw new OutputFailure(error) }
+    }
+
+    override def flush(): Unit = {
+      try out.flush()
+      catch { case error: IOException => throw new OutputFailure(error) }
+    }
+  }
 
 }

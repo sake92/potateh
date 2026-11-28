@@ -31,3 +31,9 @@ The benchmark measures case-insensitive lookup and list parsing separately for a
 ```sh
 deder exec -t jmhRun -m header-jmh -- -bm avgt -tu ns -wi 3 -i 5 -w 1s -r 1s -f 2 -prof gc '.*KeepAliveReadTimeoutBenchmark.*'
 ```
+
+`BodyTransferBenchmark` streams a Content-Length request body of 2 B, 16 KiB and 1 MiB to an output with `transferTo`, through `ConnectionInput`'s 8 KiB buffer as on a real connection. Source and sink are in memory, so it measures Potateh's copying and allocation, not socket I/O.
+
+```sh
+deder exec -t jmhRun -m header-jmh -- -bm avgt -tu ns -wi 3 -i 5 -w 1s -r 1s -f 2 -prof gc '.*BodyTransferBenchmark.*'
+```

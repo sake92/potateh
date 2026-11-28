@@ -482,6 +482,29 @@ class ServerTest extends munit.FunSuite {
       }
     }
   }
+  test("an echo writer streams the request body with transferTo") {
+    withServer() { request =>
+      val length = request.headers.first("Content-Length").map(_.toLong)
+      Response(body = ResponseBody.Writer(length)(out => request.body.transferTo(out)))
+    } { server =>
+      val payload = (0 until 300_000).map(index => ('a' + index % 26).toChar).mkString
+      val requests = List(
+        s"POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: ${payload.length}\r\n\r\n$payload" -> payload,
+        "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n" -> "abcde",
+        // The rest of this body arrives only after the echo has started.
+        "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 6\r\n\r\nxy" -> "xyzabc"
+      )
+      for ((wire, expected) <- requests) withSocket(server) { socket =>
+        send(socket, wire)
+        if (expected == "xyzabc") send(socket, "zabc")
+        val echoed = receive(socket)
+        assert(echoed.body == expected, s"echo of ${expected.take(10)} differs")
+        // The head goes out before the writer reads the body, so the connection cannot be reused.
+        assertEquals(echoed.headers.first("Connection"), Some("close"))
+        closed(socket)
+      }
+    }
+  }
   test("request body readAllBytes and readNBytes keep pipelining and 100-continue intact") {
     withServer() { request =>
       val text = request.target match {

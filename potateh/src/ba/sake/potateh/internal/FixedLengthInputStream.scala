@@ -1,6 +1,6 @@
 package ba.sake.potateh.internal
 
-import java.io.{EOFException, IOException, InputStream}
+import java.io.{EOFException, IOException, InputStream, OutputStream}
 
 import scala.util.boundary
 
@@ -79,6 +79,45 @@ private[potateh] final class FixedLengthInputStream(
       filled += read(bytes, filled, bytes.length - filled)
     }
     bytes
+  }
+
+  /** Streams the rest of the body to `out`. From a ConnectionInput the bytes go from its buffer straight to `out`, with
+    * no scratch buffer and one copy. Only input failures fail the body; a failure of `out` propagates unchanged.
+    */
+  override def transferTo(out: OutputStream): Long = {
+    if (out == null) throw new NullPointerException("out")
+    checkReadable()
+    input match {
+      case connection: ConnectionInput => transferBuffered(connection, out)
+      case _                           => transferCopied(out)
+    }
+  }
+
+  /** The inherited transferTo, made explicit: Scala Native's reads the whole body before writing any of it. */
+  private def transferCopied(out: OutputStream): Long = {
+    val buffer = new Array[Byte](math.min(remaining, 8192L).toInt)
+    var transferred = 0L
+    while (remaining > 0) {
+      val count = read(buffer, 0, buffer.length)
+      out.write(buffer, 0, count)
+      transferred += count
+    }
+    transferred
+  }
+
+  private def transferBuffered(connection: ConnectionInput, out: OutputStream): Long = {
+    var transferred = 0L
+    while (remaining > 0) {
+      if (connection.buffered == 0) {
+        val more = try connection.fill()
+        catch { case error: IOException => fail(error) }
+        if (!more) fail(new EOFException("Truncated fixed-length request body"))
+      }
+      val count = connection.writeBuffered(out, math.min(remaining, Int.MaxValue.toLong).toInt)
+      remaining -= count
+      transferred += count
+    }
+    transferred
   }
 
   override def skip(count: Long): Long = boundary {
