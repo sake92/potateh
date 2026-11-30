@@ -53,9 +53,12 @@ request handling does not serialize through one server-wide lock.
 
 The exchange owns stream lifetimes and protocol decisions, including lazy
 `100 Continue`, bodyless responses and connection reuse. A response writer may
-still consume the request body. If the body is incomplete when response headers
-are sent, the response signals connection closure, even if the writer finishes
-reading it. Unread bodies are not drained; terminal framing failures also prevent
+still consume the request body, so for a writer reuse is decided after it runs:
+a fully read body keeps the connection, and an incomplete one closes it after
+the response without a `Connection: close`, which the head could not yet know.
+For a waiting `Expect: 100-continue` client, `100 Continue` precedes such a
+writer's head. Other responses with an incomplete body signal closure in their
+head. Unread bodies are not drained; terminal framing failures also prevent
 reuse.
 Application and cleanup exceptions caught during an exchange are reported through
 `ServerConfig.onError` (default: print the stack trace to stderr). Transport

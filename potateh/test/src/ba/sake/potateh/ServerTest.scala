@@ -482,25 +482,50 @@ class ServerTest extends munit.FunSuite {
       }
     }
   }
-  test("an echo writer streams the request body with transferTo") {
+  test("an echo writer streams the request body with transferTo and keeps the connection") {
     withServer() { request =>
       val length = request.headers.first("Content-Length").map(_.toLong)
       Response(body = ResponseBody.Writer(length)(out => request.body.transferTo(out)))
     } { server =>
-      val payload = (0 until 300_000).map(index => ('a' + index % 26).toChar).mkString
-      val requests = List(
-        s"POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: ${payload.length}\r\n\r\n$payload" -> payload,
-        "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n" -> "abcde",
+      withSocket(server) { socket =>
+        val payload = (0 until 300_000).map(index => ('a' + index % 26).toChar).mkString
+        send(
+          socket,
+          s"POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: ${payload.length}\r\n\r\n$payload" +
+            "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n" +
+            "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 6\r\n\r\nxy"
+        )
+        val fixed = receive(socket)
+        assert(fixed.body == payload, "fixed-length echo differs")
+        assertEquals(fixed.headers.first("Connection"), None)
+        assertEquals(receive(socket).body, "abcde")
         // The rest of this body arrives only after the echo has started.
-        "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 6\r\n\r\nxy" -> "xyzabc"
-      )
-      for ((wire, expected) <- requests) withSocket(server) { socket =>
-        send(socket, wire)
-        if (expected == "xyzabc") send(socket, "zabc")
-        val echoed = receive(socket)
-        assert(echoed.body == expected, s"echo of ${expected.take(10)} differs")
-        // The head goes out before the writer reads the body, so the connection cannot be reused.
-        assertEquals(echoed.headers.first("Connection"), Some("close"))
+        send(socket, "zabc")
+        assertEquals(receive(socket).body, "xyzabc")
+        // A waiting client gets 100 Continue before the head of a response whose writer reads the body.
+        send(socket, "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nExpect: 100-continue\r\n\r\n")
+        assertEquals(receive(socket).status, 100)
+        send(socket, "123" + get(fields = "Connection: close\r\n"))
+        assertEquals(receive(socket).body, "123")
+        assertEquals(receive(socket).body, "")
+        closed(socket)
+      }
+    }
+  }
+  test("a writer that leaves the request body unread closes the connection after its response") {
+    withServer() { request =>
+      val partial = request.target == "/partial"
+      Response(body = ResponseBody.Writer(Some(2L)) { out =>
+        if (partial) request.body.read()
+        out.write("ok".getBytes(ISO_8859_1))
+      })
+    } { server =>
+      for (target <- List("/unread", "/partial")) withSocket(server) { socket =>
+        send(socket, s"POST $target HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\n\r\nabcd" + get())
+        val first = receive(socket)
+        assertEquals(first.body, "ok")
+        // Reuse is decided after the writer, so the head could not announce the closure.
+        assertEquals(first.headers.first("Connection"), None)
         closed(socket)
       }
     }
@@ -791,8 +816,11 @@ class ServerTest extends munit.FunSuite {
         )
         val actual = receive(socket)
         assertEquals(actual.body, "abc")
-        assertEquals(actual.headers.first("Connection"), Some("close"))
+        // The writer consumed the whole body, so the connection stays reusable.
+        assertEquals(actual.headers.first("Connection"), None)
         await(ended)
+        send(socket, get(fields = "Connection: close\r\n"))
+        assertEquals(receive(socket).body, "")
         closed(socket)
         intercept[IOException](escaped.get().read())
       }

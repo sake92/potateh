@@ -104,8 +104,12 @@ Read a request body through `request.body`, an `InputStream`. For streaming
 responses, use `ResponseBody.Writer` with a synchronous `OutputStream => Unit`
 callback. Body streams belong to their exchange: use them only inside the
 handler or response writer. The server manages HTTP framing and connection
-headers. If the request body is incomplete when the handler returns, the server
-signals connection closure, even if the response writer finishes reading it.
+headers. A response writer may read the request body, for example to stream it
+back with `request.body.transferTo(out)`; the connection stays reusable if it
+reads the whole body. If the body is incomplete after the writer, the server
+closes the connection after the response. For other response bodies, an
+incomplete request body when the handler returns makes the response signal
+connection closure.
 
 The request exposes the raw target, its undecoded `rawPath` and `rawQuery` components,
 and received headers. Both components are absent for asterisk and CONNECT authority

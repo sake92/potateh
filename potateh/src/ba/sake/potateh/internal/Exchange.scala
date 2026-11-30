@@ -137,11 +137,7 @@ private[potateh] final class Exchange(
     private def consume[A](operation: => A): A = {
       check()
       guard {
-        if (head.version == "HTTP/1.1" && !complete && !continued && expectContinue && !committed) {
-          output.write("HTTP/1.1 100 Continue\r\n\r\n".getBytes(US_ASCII))
-          output.flush()
-          continued = true
-        }
+        if (!committed) sendContinue(flush = true)
         readTimeout.set(
           math.max(1L, config.timeouts.bodyReadTimeout.toMillis).toInt
         )
@@ -230,14 +226,19 @@ private[potateh] final class Exchange(
     activeRequest = Some(request)
     val response = handle(request)
     failure.foreach(throw _)
-    // A writer may consume the body, but headers must commit to closure before it runs.
+    // A writer may still consume the body, so an unread body does not announce closure yet: reuse is decided after the
+    // writer, and a body it leaves unread closes the connection without a Connection: close. Other bodies cannot read
+    // it, so the head announces the closure.
+    val writer = response.body.isInstanceOf[ResponseBody.Writer]
     val prepared = ResponseHeadWriter.prepareInto(
       head.method,
       head.version,
       response,
-      !persistent || !complete,
+      !persistent || (!complete && !writer),
       responseHead
     )
+    // The writer can read the body only after the final head, so the client waiting on 100-continue must get it first.
+    if (writer) sendContinue(flush = false)
     committed = true
     responseHead.writeTo(transport)
     ResponseHeadWriter.writeBody(
@@ -250,6 +251,15 @@ private[potateh] final class Exchange(
     val keepOpen = persistent && !prepared.closes && complete
     if (!keepOpen || !deferReusableFlush) transport.flush()
     keepOpen
+  }
+
+  /** Sends the 100 Continue a waiting client needs before its body, once, unless the body is already complete. */
+  private def sendContinue(flush: Boolean): Unit = {
+    if (head.version == "HTTP/1.1" && !complete && !continued && expectContinue) {
+      output.write(Exchange.Continue)
+      if (flush) output.flush()
+      continued = true
+    }
   }
 
   private def reject(code: Int): Unit = {
@@ -267,6 +277,8 @@ private[potateh] final class Exchange(
 }
 
 private object Exchange {
+
+  private val Continue = "HTTP/1.1 100 Continue\r\n\r\n".getBytes(US_ASCII)
 
   /** An IOException of the caller's output during `transferTo`, carried past the request-body error handling. */
   final class OutputFailure(val cause: IOException) extends RuntimeException(cause)
