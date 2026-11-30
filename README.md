@@ -17,7 +17,7 @@ Routing, authentication, HTTP/2 and WebSockets belong outside this core.
 For Scala Native or JVM with sbt 2, add the dependency in `build.sbt`:
 
 ```scala
-libraryDependencies += "ba.sake" %% "potateh" % "0.1.0"
+libraryDependencies += "ba.sake" %% "potateh" % "0.6.0"
 ```
 
 ## Start a server
@@ -58,7 +58,6 @@ val config = ServerConfig.Default
 ```
 
 Pass `config` to `Server.start(config)` in the example above.
-Use `config.withExecutor(executor)` to supply a caller-owned executor; each task serves one connection.
 
 On the JVM, supply an initialized `javax.net.ssl.SSLContext` with a server
 certificate to enable TLS:
@@ -95,6 +94,14 @@ and worker until the socket is closed.
 `withOnError` replaces the default exchange-error reporting to stderr;
 the callback runs on connection workers and should complete promptly.
 
+Each connection runs as one task on an executor. The default uses platform
+threads, one per connection. Idle keep-alive connections keep their worker and
+connection slot, so raising `maxConnections` also raises potential thread and
+memory use. Use `withExecutor(executor)` to supply your own, such as a JVM
+virtual-thread executor; you own it and must shut it down separately. Queued
+connections count toward `maxConnections`, and with a small fixed pool idle
+connections can occupy every worker; see [architecture](ARCHITECTURE.md).
+
 ## Handlers and streaming
 
 Handlers run synchronously and may execute concurrently across connections.
@@ -129,15 +136,6 @@ To supply the corresponding GET or 200 representation's length, use
 does not send the body for these responses; the handler must ensure that the
 supplied length matches the representation.
 
-The default executor uses platform threads, with one worker per connection.
-Idle keep-alive connections retain a worker and a connection slot, so increasing
-`maxConnections` also increases potential thread and memory use.
-
-Use `Server.start(config.withExecutor(executor))(handle)` to supply an executor, including a
-JVM virtual-thread executor. Queued connections count toward the connection
-limit, and a small fixed pool can be occupied entirely by idle connections.
-You own the supplied executor and must shut it down separately.
-
 ## Development
 
 Build and test with Java 21 and Deder `early-access`. Native builds also need
@@ -150,4 +148,5 @@ deder exec -t test
 
 See [architecture](ARCHITECTURE.md) for execution and lifecycle details,
 [conformance checks](conformance/README.md) for external checks and platform
-limitations, and [planned improvements](TODO.md).
+limitations, [HTTP](benchmarks/http/README.md) and [JMH](benchmarks/jmh/README.md)
+benchmarks, and [planned improvements](TODO.md).

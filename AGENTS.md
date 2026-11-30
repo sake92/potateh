@@ -20,3 +20,4 @@
 - Setup and public API: `README.md`.
 - Implementation boundaries: `ARCHITECTURE.md`.
 - External checks and fixtures: `conformance/README.md`.
+- Benchmarks: `benchmarks/http/README.md` (end to end), `benchmarks/jmh/README.md` (JMH).

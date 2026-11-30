@@ -5,7 +5,7 @@ import "https://sake92.github.io/deder-plugins/config/deder-jmh/early-access/Jmh
 plugins {
   new Jmh.JmhPlugin {
     version = "0.7.1-SNAPSHOT"
-    config { modules { ["header-jmh"] = new Jmh.ModuleOverride { enabled = true } } }
+    config { modules { ["jmh-benchmarks"] = new Jmh.ModuleOverride { enabled = true } } }
   }
 }
 
@@ -84,7 +84,7 @@ local const nativeFixture = (fixture.asNative()) {
 }
 
 local const jmhBenchmarks: ScalaModule = new {
-  id = "header-jmh"
+  id = "jmh-benchmarks"
   root = "benchmarks/jmh"
   scalaVersion = core.jvm.scalaVersion
   javaVersion = core.jvm.javaVersion

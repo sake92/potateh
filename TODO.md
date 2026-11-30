@@ -1,15 +1,10 @@
-
-add some logging?
-https://index.scala-lang.org/outr/scribe
-
-- DRY, simplify
-
-# Scala Native improvements
-- [ ] Replace the pinned Scala Native allocator snapshot with the stable 0.5.13
-  release when available.
+# Features
 - [ ] Add protocol upgrade support for a separate WebSocket implementation:
   preserve buffered input, define stream lifetime/timeouts, and retain connection
   admission and shutdown ownership.
+- [ ] Consider optional logging, for example with [scribe](https://index.scala-lang.org/outr/scribe).
+
+# Scala Native
 - [ ] Track the Scala Native 0.5.12 TERM shutdown exception; see
   [known limitations](conformance/README.md#known-limitations).
 
