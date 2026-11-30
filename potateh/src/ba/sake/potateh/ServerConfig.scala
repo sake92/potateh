@@ -129,6 +129,12 @@ final class HttpTimeouts private (
         s"$name must be positive and at most 2147483647 milliseconds (was $value)"
       )
     }
+
+  /** Socket timeouts in milliseconds, computed once instead of per request or per body read. */
+  private[potateh] val idleTimeoutMillis: Int = internal.Io.ceilMillis(idleTimeout.toNanos).toInt
+  private[potateh] val requestHeadTimeoutMillis: Int = internal.Io.ceilMillis(requestHeadTimeout.toNanos).toInt
+  private[potateh] val bodyReadTimeoutMillis: Int = math.max(1L, bodyReadTimeout.toMillis).toInt
+
   require(
     writeTimeout.toNanos >= 0 && writeTimeout.toNanos <= Int.MaxValue.toLong * 1000000L,
     s"writeTimeout must be nonnegative and at most 2147483647 milliseconds (was $writeTimeout)"

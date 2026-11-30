@@ -33,6 +33,16 @@ class ChunkedOutputStreamTest extends munit.FunSuite {
     )
   }
 
+  test("sizeLinesMatchToHexStringAcrossDigitCounts") {
+    // Descending after the largest size also checks that a shorter line reuses none of a longer line's digits.
+    val sizes = List(1, 15, 16, 255, 256, 0xabcd, 9, 4096, 1)
+    val sink = new ByteArrayOutputStream()
+    val body = new ChunkedOutputStream(sink)
+    sizes.foreach(size => body.write(new Array[Byte](size)))
+    val expected = sizes.map(size => Integer.toHexString(size) + "\r\n" + ("\u0000" * size) + "\r\n").mkString
+    assertEquals(new String(sink.toByteArray(), ISO_8859_1), expected)
+  }
+
   test("emptyWritesEmitNothingAndEmptyCloseTerminates") {
     val sink = new FailingOutputStream()
     val body = new ChunkedOutputStream(sink)

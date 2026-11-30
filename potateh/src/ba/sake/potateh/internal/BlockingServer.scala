@@ -319,8 +319,8 @@ private[potateh] final class BlockingServer(
           // Initial silent sockets are bounded by the absolute head deadline.
           val headStart = System.nanoTime()
           val initialTimeout = {
-            if (first) ceilMillis(config.timeouts.requestHeadTimeout.toNanos).toInt
-            else ceilMillis(config.timeouts.idleTimeout.toNanos).toInt
+            if (first) config.timeouts.requestHeadTimeoutMillis
+            else config.timeouts.idleTimeoutMillis
           }
           val next = input.peek(initialTimeout)
           if (next == -1) break()

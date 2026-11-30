@@ -120,9 +120,7 @@ private[potateh] final class Exchange(
       check()
       guard {
         if (!committed) sendContinue(flush = true)
-        readTimeout.set(
-          math.max(1L, config.timeouts.bodyReadTimeout.toMillis).toInt
-        )
+        readTimeout.set(config.timeouts.bodyReadTimeoutMillis)
         operation
       }
     }

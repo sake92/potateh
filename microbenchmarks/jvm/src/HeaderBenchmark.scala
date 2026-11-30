@@ -22,5 +22,7 @@ class HeaderBenchmark {
 
   @Benchmark def allValues(): Vector[String] = headers.all("connection")
 
+  @Benchmark def firstValue(): Option[String] = headers.first("connection")
+
   @Benchmark def parseList(): Option[Vector[String]] = HttpSyntax.listElements(values)
 }

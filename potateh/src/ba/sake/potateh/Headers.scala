@@ -11,8 +11,10 @@ final class Headers private (val fields: Vector[(name: String, value: String)]) 
 
   override def toString: String = s"Headers($fields)"
 
-  def first(name: String): Option[String] = fields.collectFirst {
-    case (key, value) if internal.HttpSyntax.equalsIgnoreCaseAscii(key, name) => value
+  def first(name: String): Option[String] = {
+    var index = 0
+    while (index < fields.length && !internal.HttpSyntax.equalsIgnoreCaseAscii(fields(index).name, name)) index += 1
+    if (index < fields.length) Some(fields(index).value) else None
   }
 
   def all(name: String): Vector[String] = {

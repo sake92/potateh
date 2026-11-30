@@ -15,9 +15,11 @@ private[potateh] final class ChunkedOutputStream(
 ) extends FramedOutputStream {
   if (output == null) throw new NullPointerException("output")
 
-  private val delimiter = "\r\n".getBytes(US_ASCII)
-  private val singleHeader = "1\r\n".getBytes(US_ASCII)
-  private val ending = "0\r\n\r\n".getBytes(US_ASCII)
+  import ChunkedOutputStream.*
+
+  /** The chunk-size line, filled from the end: up to 8 hex digits, then the CRLF that stays in place. */
+  private val sizeLine = Array.fill[Byte](10)('\r'.toByte)
+  sizeLine(9) = '\n'.toByte
   private var complete = false
 
   def isComplete: Boolean = complete
@@ -35,9 +37,8 @@ private[potateh] final class ChunkedOutputStream(
     Io.checkRange(buffer, offset, length)
     checkWritable()
     if (length == 0) break()
-    val header = (Integer.toHexString(length) + "\r\n").getBytes(US_ASCII)
     try {
-      output.write(header)
+      writeSizeLine(length)
       output.write(buffer, offset, length)
       output.write(delimiter)
     } catch { case error: IOException => fail(error) }
@@ -49,6 +50,18 @@ private[potateh] final class ChunkedOutputStream(
     catch { case error: IOException => fail(error) }
   }
 
+  /** Writes the size line for a positive `size`, in lowercase hex as `Integer.toHexString` would. */
+  private def writeSizeLine(size: Int): Unit = {
+    var start = 8
+    var rest = size
+    while (rest != 0) {
+      start -= 1
+      sizeLine(start) = HexDigits(rest & 0xf)
+      rest >>>= 4
+    }
+    output.write(sizeLine, start, sizeLine.length - start)
+  }
+
   protected def end(flushSink: Boolean): Unit = {
     try {
       output.write(ending)
@@ -57,4 +70,11 @@ private[potateh] final class ChunkedOutputStream(
     } catch { case error: IOException => fail(error) }
   }
 
+}
+
+private object ChunkedOutputStream {
+  private val HexDigits = "0123456789abcdef".getBytes(US_ASCII)
+  private val delimiter = "\r\n".getBytes(US_ASCII)
+  private val singleHeader = "1\r\n".getBytes(US_ASCII)
+  private val ending = "0\r\n\r\n".getBytes(US_ASCII)
 }
