@@ -211,10 +211,9 @@ private[potateh] final class ChunkedInputStream(
       if (line.isEmpty) ended = true
       else {
         if (count == limits.maxTrailerCount) invalid("Too many trailer fields")
-        val field = {
-          HttpSyntax.field(line).getOrElse(invalid("Invalid trailer field"))
-        }
-        fields += field
+        fields += HttpSyntax.field(line)((name, value) => (name = name, value = value))(
+          invalid("Invalid trailer field")
+        )
         count += 1
       }
     }

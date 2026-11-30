@@ -120,9 +120,9 @@ private[potateh] object RequestHeadParser {
       if (field.isEmpty) done = true
       else {
         if (count == limits.maxHeaderCount) fail(431, "Too many header fields")
-        val parsed = {
-          HttpSyntax.field(field).getOrElse(fail(400, "Invalid header field"))
-        }
+        val parsed = HttpSyntax.field(field)((name, value) => (name = name, value = value))(
+          fail(400, "Invalid header field")
+        )
         fields.add(parsed)
         val name = parsed.name
         if (name.length == 4 && HttpSyntax.equalsIgnoreCaseAscii(name, "Host")) {

@@ -24,7 +24,8 @@ private[potateh] final class Exchange(
     handle: Request => Response,
     deferReusableFlush: Boolean = false
 ) {
-  private var activeRequest: Option[Request] = None
+  // Shared with the request. Without a request it has no callbacks, so finishing it does nothing.
+  private val completion = new ResponseCompletion
   private var committed = false
   private var failure: Option[IOException] = None
   private var transportFailure: Option[IOException] = None
@@ -176,7 +177,7 @@ private[potateh] final class Exchange(
     } finally {
       live = false
       try body.close()
-      finally activeRequest.foreach(_.completeResponse(config.onError))
+      finally completion.finish(config.onError)
     }
   }
 
@@ -214,16 +215,16 @@ private[potateh] final class Exchange(
       if (head.version == "HTTP/1.1") HttpVersion.Http11
       else HttpVersion.Http10
     }
-    val request = Request(
+    val request = new Request(
       head.method,
       head.target,
       version,
       headers,
       body,
       localAddress,
-      remoteAddress
+      remoteAddress,
+      completion
     )
-    activeRequest = Some(request)
     val response = handle(request)
     failure.foreach(throw _)
     // A writer may still consume the body, so an unread body does not announce closure yet: reuse is decided after the

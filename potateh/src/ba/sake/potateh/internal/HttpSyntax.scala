@@ -32,16 +32,20 @@ private[potateh] object HttpSyntax {
     Some(elements.result())
   }
 
-  def field(line: String): Option[(name: String, value: String)] = boundary {
+  /** Parses a field line: `valid` gets its name and trimmed value, and an invalid line yields `invalid`. Both are
+    * inlined, so the caller chooses the result type and nothing is allocated beyond what `valid` builds.
+    */
+  inline def field[T](line: String)(inline valid: (String, String) => T)(inline invalid: => T): T = {
     val colon = line.indexOf(':')
-    if (colon <= 0) break(None)
-    if (!allHave(line, 0, colon, TokenClass)) break(None)
-    var start = colon + 1
-    var end = line.length
-    if (!allHave(line, start, end, FieldValueClass)) break(None)
-    while (start < end && isOws(line.charAt(start))) start += 1
-    while (end > start && isOws(line.charAt(end - 1))) end -= 1
-    Some((name = line.substring(0, colon), value = line.substring(start, end)))
+    if (colon <= 0 || !allHave(line, 0, colon, TokenClass) || !allHave(line, colon + 1, line.length, FieldValueClass)) {
+      invalid
+    } else {
+      var start = colon + 1
+      var end = line.length
+      while (start < end && isOws(line.charAt(start))) start += 1
+      while (end > start && isOws(line.charAt(end - 1))) end -= 1
+      valid(line.substring(0, colon), line.substring(start, end))
+    }
   }
 
   private def isOws(c: Char): Boolean = c == ' ' || c == '\t'

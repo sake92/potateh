@@ -11,7 +11,7 @@ enum HttpVersion(val wire: String) {
 
 }
 
-final class Request private (
+final class Request private[potateh] (
     val method: String,
     val target: String,
     val version: HttpVersion,
@@ -25,21 +25,21 @@ final class Request private (
   /** Raw URI path, without percent-decoding. Absent for asterisk and CONNECT authority targets. An absolute target
     * without a path has an empty path. Manually constructed requests must have a valid target.
     */
-  def rawPath: Option[String] = targetComponents.rawPath
-
-  /** Raw query without the question mark, preserving the distinction between absent and empty. */
-  def rawQuery: Option[String] = targetComponents.rawQuery
-
-  private lazy val targetComponents: (rawPath: Option[String], rawQuery: Option[String]) = {
-    if (target == "*" || method == "CONNECT") (rawPath = None, rawQuery = None)
+  lazy val rawPath: Option[String] = {
+    if (target == "*" || method == "CONNECT") None
     else if (target.startsWith("/")) {
       val separator = target.indexOf('?')
-      if (separator < 0) (rawPath = Some(target), rawQuery = None)
-      else (rawPath = Some(target.substring(0, separator)), rawQuery = Some(target.substring(separator + 1)))
-    } else {
-      val uri = java.net.URI.create(target)
-      (rawPath = Option(uri.getRawPath), rawQuery = Option(uri.getRawQuery))
-    }
+      Some(if (separator < 0) target else target.substring(0, separator))
+    } else Option(java.net.URI.create(target).getRawPath)
+  }
+
+  /** Raw query without the question mark, preserving the distinction between absent and empty. */
+  lazy val rawQuery: Option[String] = {
+    if (target == "*" || method == "CONNECT") None
+    else if (target.startsWith("/")) {
+      val separator = target.indexOf('?')
+      if (separator < 0) None else Some(target.substring(separator + 1))
+    } else Option(java.net.URI.create(target).getRawQuery)
   }
 
   /** Registers cleanup on the connection worker after response processing, including failures and skipped bodies.
@@ -48,8 +48,6 @@ final class Request private (
     * other callbacks. Request copies share the same lifecycle. This does not imply client receipt of the response.
     */
   def onResponseComplete(cleanup: => Unit): Unit = completion.add(() => cleanup)
-
-  private[potateh] def completeResponse(report: Throwable => Unit): Unit = completion.finish(report)
 
   def withMethod(value: String): Request = {
     copy(method = value)
