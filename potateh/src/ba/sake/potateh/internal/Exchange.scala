@@ -63,17 +63,7 @@ private[potateh] final class Exchange(
     case RequestHeadParser.FixedLength(length) =>
       new FixedLengthInputStream(input, length)
     case RequestHeadParser.Chunked =>
-      new ChunkedInputStream(
-        input,
-        ChunkedInputStream.Limits(
-          limits.maxChunkLineBytes,
-          limits.maxChunkExtensionBytes,
-          limits.maxTrailerLineBytes,
-          limits.maxTrailerSectionBytes,
-          limits.maxTrailerCount
-        ),
-        limits.maxBodyBytes
-      )
+      new ChunkedInputStream(input, limits)
   }
 
   private def complete: Boolean = framed match {

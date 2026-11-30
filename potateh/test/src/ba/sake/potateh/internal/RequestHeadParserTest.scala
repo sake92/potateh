@@ -3,6 +3,7 @@ package ba.sake.potateh.internal
 import java.io.{BufferedInputStream, ByteArrayInputStream, IOException, InputStream}
 import java.nio.charset.StandardCharsets.ISO_8859_1
 
+import ba.sake.potateh.HttpLimits
 import RequestHeadParser._
 
 class RequestHeadParserTest extends munit.FunSuite {
@@ -278,20 +279,17 @@ class RequestHeadParserTest extends munit.FunSuite {
 
   test("enforcesLimitsAtBoundaries") {
     val wire = "GET / HTTP/1.1\r\nHost: x\r\nX: y\r\n\r\n"
-    val limits = Limits(
-      maxRequestLineBytes = 14,
-      maxHeaderLineBytes = 7,
-      maxHeaderSectionBytes = 17,
-      maxHeaderCount = 2
-    )
+    val limits = HttpLimits.Default
+      .withMaxRequestLineBytes(14)
+      .withMaxHeaderLineBytes(7)
+      .withMaxHeaderSectionBytes(17)
+      .withMaxHeaderCount(2)
     assertEquals(parse(wire, limits).framing, NoBody)
-    rejected(wire, 414, limits.copy(maxRequestLineBytes = 13))
-    rejected(wire, 431, limits.copy(maxHeaderLineBytes = 6))
-    rejected(wire, 431, limits.copy(maxHeaderSectionBytes = 16))
-    rejected(wire, 431, limits.copy(maxHeaderCount = 1))
-    val emptyHeaders = {
-      Limits(maxHeaderLineBytes = 0, maxHeaderSectionBytes = 2, maxHeaderCount = 0)
-    }
+    rejected(wire, 414, limits.withMaxRequestLineBytes(13))
+    rejected(wire, 431, limits.withMaxHeaderLineBytes(6))
+    rejected(wire, 431, limits.withMaxHeaderSectionBytes(16))
+    rejected(wire, 431, limits.withMaxHeaderCount(1))
+    val emptyHeaders = HttpLimits.Default.withMaxHeaderLineBytes(1).withMaxHeaderSectionBytes(2).withMaxHeaderCount(0)
     assertEquals(parse("GET / HTTP/1.0\r\n\r\n", emptyHeaders).framing, NoBody)
     rejected("GET / HTTP/1.0\r\nX: y\r\n\r\n", 431, emptyHeaders)
     // Also check the shipped defaults, not only injected small limits.
@@ -351,7 +349,7 @@ class RequestHeadParserTest extends munit.FunSuite {
   }
 
   test("connectionInputFastPathMatchesTheByteLoopAtEveryLineEdge") {
-    val limits = Limits(maxRequestLineBytes = 20, maxHeaderLineBytes = 12)
+    val limits = HttpLimits.Default.withMaxRequestLineBytes(20).withMaxHeaderLineBytes(12)
     val requestLines = List("GET / HTTP/1.1", "GET /" + ("a" * 6) + " HTTP/1.1", "GET /" + ("a" * 7) + " HTTP/1.1")
     val fieldLines = List("X: " + ("v" * 9), "X: " + ("v" * 10), "X:\u00ff\u0080", "X: a\u007fb", "X: a\tb ")
     val endings = List("\r\n", "\n", "\r", "\rx", "")
@@ -400,17 +398,20 @@ class RequestHeadParserTest extends munit.FunSuite {
       "GET / HTTP/1.1\r\nHost: c\r\n\r\n" +
       "GET / HTTP/1.1\r\nHost: d\r\nBad\r\n\r\n"
     val input = stream(wire)
-    val first = read(input, Limits(), fields).get.headers
-    val second = read(input, Limits(), fields).get.headers
-    val third = read(input, Limits(), fields).get.headers
-    val fourth = read(input, Limits(), fields).get.headers
+    val first = read(input, HttpLimits.Default, fields).get.headers
+    val second = read(input, HttpLimits.Default, fields).get.headers
+    val third = read(input, HttpLimits.Default, fields).get.headers
+    val fourth = read(input, HttpLimits.Default, fields).get.headers
     assertEquals(first, Vector("Host" -> "a", "X" -> "1"))
     assertEquals(second, ("Host" -> "b") +: (1 to 40).map(i => s"X-$i" -> i.toString).toVector)
     assertEquals(third, Vector.empty)
     assertEquals(fourth, Vector("Host" -> "c"))
-    intercept[ParseException](read(input, Limits(), fields))
+    intercept[ParseException](read(input, HttpLimits.Default, fields))
     // A failed parse leaves fields behind; the next head must not see them.
-    assertEquals(read(stream("GET / HTTP/1.1\r\nHost: e\r\n\r\n"), Limits(), fields).get.headers, Vector("Host" -> "e"))
+    assertEquals(
+      read(stream("GET / HTTP/1.1\r\nHost: e\r\n\r\n"), HttpLimits.Default, fields).get.headers,
+      Vector("Host" -> "e")
+    )
   }
 
   private def request(fields: String, method: String = "GET"): String = {
@@ -425,13 +426,13 @@ class RequestHeadParserTest extends munit.FunSuite {
   // otherwise. Small capacities force lines across buffer ends; a plain stream always takes the byte loop.
   private val capacities = List(1, 2, 3, 7, 16, 8192)
 
-  private def outcome(input: InputStream, limits: Limits): Either[(Int, String), Option[RequestHead]] = {
+  private def outcome(input: InputStream, limits: HttpLimits): Either[(Int, String), Option[RequestHead]] = {
     try Right(read(input, limits))
     catch { case error: ParseException => Left((error.responseCode, error.getMessage)) }
   }
 
   /** The plain-stream outcome, after checking every ConnectionInput capacity agrees with it. */
-  private def outcomes(wire: String, limits: Limits): Either[(Int, String), Option[RequestHead]] = {
+  private def outcomes(wire: String, limits: HttpLimits): Either[(Int, String), Option[RequestHead]] = {
     val expected = outcome(stream(wire), limits)
     capacities.foreach { capacity =>
       val input = new ConnectionInput(new ReadTimeout(_ => ()), stream(wire), capacity)
@@ -440,7 +441,7 @@ class RequestHeadParserTest extends munit.FunSuite {
     expected
   }
 
-  private def parse(wire: String, limits: Limits = Limits()): RequestHead = {
+  private def parse(wire: String, limits: HttpLimits = HttpLimits.Default): RequestHead = {
     outcomes(wire, limits) match {
       case Right(Some(head))     => head
       case Right(None)           => fail("Unexpected EOF: " + wire)
@@ -451,7 +452,7 @@ class RequestHeadParserTest extends munit.FunSuite {
   private def rejected(
       wire: String,
       code: Int,
-      limits: Limits = Limits()
+      limits: HttpLimits = HttpLimits.Default
   ): Unit = {
     outcomes(wire, limits) match {
       case Left((actual, _)) => assertEquals(actual, code, "Response code for " + wire)

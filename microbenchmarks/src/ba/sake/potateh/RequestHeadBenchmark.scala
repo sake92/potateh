@@ -26,7 +26,7 @@ object RequestHeadBenchmark {
         "CONNECT example.org:443 HTTP/1.1\r\nHost: example.org:443\r\n\r\n"
       )
     ).view.mapValues(_.map(_.getBytes(US_ASCII))).toMap
-    val limits = RequestHeadParser.Limits()
+    val limits = HttpLimits.Default
     val targets = Array("/baseline11?a=13&b=42", "/baseline11?a=24&b=13")
     val hosts = Array("localhost:8080", "localhost:8081")
     val headCases = Array("head_origin", "head_escaped", "head_absolute", "head_connect").map { name =>

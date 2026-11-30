@@ -6,6 +6,7 @@ import scala.collection.immutable.ArraySeq
 import scala.util.boundary
 
 import boundary.break
+import ba.sake.potateh.HttpLimits
 import HttpSyntax.{areTokens, isTokenName}
 
 /** Strict HTTP/1.x head parsing. The caller owns and reuses the input stream. After a parse failure the connection must
@@ -20,18 +21,6 @@ private[potateh] object RequestHeadParser {
   final case class FixedLength(length: Long) extends BodyFraming
 
   case object Chunked extends BodyFraming
-
-  final case class Limits(
-      maxRequestLineBytes: Int = 8192,
-      maxHeaderLineBytes: Int = 8192,
-      maxHeaderSectionBytes: Int = 65536,
-      maxHeaderCount: Int = 100
-  ) {
-    require(maxRequestLineBytes >= 0, "maxRequestLineBytes must be at least 0")
-    require(maxHeaderLineBytes >= 0, "maxHeaderLineBytes must be at least 0")
-    require(maxHeaderSectionBytes >= 2, "maxHeaderSectionBytes must be at least 2")
-    require(maxHeaderCount >= 0, "maxHeaderCount must be at least 0")
-  }
 
   final case class RequestHead(
       method: String,
@@ -78,7 +67,7 @@ private[potateh] object RequestHeadParser {
     */
   def read(
       input: InputStream,
-      limits: Limits = Limits(),
+      limits: HttpLimits = HttpLimits.Default,
       fields: FieldBuffer = new FieldBuffer()
   ): Option[RequestHead] = boundary {
     fields.clear()

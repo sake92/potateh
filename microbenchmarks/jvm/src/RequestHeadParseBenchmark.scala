@@ -14,7 +14,7 @@ class RequestHeadParseBenchmark {
   @Param(Array("arena", "browser"))
   var shape: String = ""
   private var input: ConnectionInput = null
-  private val limits = RequestHeadParser.Limits()
+  private val limits = HttpLimits.Default
   private val fields = new RequestHeadParser.FieldBuffer
   private var headers: Vector[(name: String, value: String)] = Vector.empty
 

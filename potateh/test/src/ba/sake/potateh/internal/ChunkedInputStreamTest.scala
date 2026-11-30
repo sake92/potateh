@@ -11,12 +11,12 @@ import java.io.{
 import java.net.ProtocolException
 import java.nio.charset.StandardCharsets.ISO_8859_1
 
-import ChunkedInputStream.Limits
+import ba.sake.potateh.HttpLimits
 
 class ChunkedInputStreamTest extends munit.FunSuite {
   test("bodyLimitRejectsBeforeReadingAnOversizedChunkAndLatchesFailure") {
     val source = stream("2\r\nab\r\n2\r\ncd\r\n0\r\n\r\n")
-    val body = new ChunkedInputStream(source, maxBodyBytes = Some(3))
+    val body = new ChunkedInputStream(source, HttpLimits.Default.withMaxBodyBytes(Some(3)))
     val buffer = new Array[Byte](8)
     assertEquals(body.read(buffer), 2)
     assertEquals(new String(buffer, 0, 2, ISO_8859_1), "ab")
@@ -32,7 +32,7 @@ class ChunkedInputStreamTest extends munit.FunSuite {
   test("cumulativeBodyLimitCannotOverflowLong") {
     val source = stream("1\r\na\r\n7fffffffffffffff\r\nN")
     val body = {
-      new ChunkedInputStream(source, maxBodyBytes = Some(Long.MaxValue))
+      new ChunkedInputStream(source, HttpLimits.Default.withMaxBodyBytes(Some(Long.MaxValue)))
     }
     assertEquals(body.read(), 'a'.toInt)
     intercept[ChunkedInputStream.BodyTooLargeException] { body.read() }
@@ -142,7 +142,7 @@ class ChunkedInputStreamTest extends munit.FunSuite {
   }
 
   test("supportsLongChunkSizes") {
-    val body = new ChunkedInputStream(stream("7fffffffffffffff\r\nabc"))
+    val body = new ChunkedInputStream(stream("7fffffffffffffff\r\nabc"), HttpLimits.Default.withMaxBodyBytes(None))
     assertEquals(body.read(), 'a'.toInt)
     val buffer = new Array[Byte](8)
     assertEquals(body.read(buffer), 2)
@@ -187,20 +187,19 @@ class ChunkedInputStreamTest extends munit.FunSuite {
 
   test("enforcesMetadataLimits") {
     val wire = "1;a=b\r\nx\r\n0;c\r\nX: y\r\n\r\n"
-    val limits = Limits(
-      maxChunkLineBytes = 5,
-      maxChunkExtensionBytes = 6,
-      maxTrailerLineBytes = 4,
-      maxTrailerSectionBytes = 8,
-      maxTrailerCount = 1
-    )
+    val limits = HttpLimits.Default
+      .withMaxChunkLineBytes(5)
+      .withMaxChunkExtensionBytes(6)
+      .withMaxTrailerLineBytes(4)
+      .withMaxTrailerSectionBytes(8)
+      .withMaxTrailerCount(1)
     assertEquals(drain(new ChunkedInputStream(stream(wire), limits)), "x")
     List(
-      limits.copy(maxChunkLineBytes = 4),
-      limits.copy(maxChunkExtensionBytes = 5),
-      limits.copy(maxTrailerLineBytes = 3),
-      limits.copy(maxTrailerSectionBytes = 7),
-      limits.copy(maxTrailerCount = 0)
+      limits.withMaxChunkLineBytes(4),
+      limits.withMaxChunkExtensionBytes(5),
+      limits.withMaxTrailerLineBytes(3),
+      limits.withMaxTrailerSectionBytes(7),
+      limits.withMaxTrailerCount(0)
     ).foreach { tooSmall =>
       intercept[ProtocolException] {
         drain(new ChunkedInputStream(stream(wire), tooSmall))
@@ -210,13 +209,12 @@ class ChunkedInputStreamTest extends munit.FunSuite {
       drain(
         new ChunkedInputStream(
           stream("0\r\n\r\n"),
-          Limits(
-            maxChunkLineBytes = 1,
-            maxChunkExtensionBytes = 0,
-            maxTrailerLineBytes = 0,
-            maxTrailerSectionBytes = 2,
-            maxTrailerCount = 0
-          )
+          HttpLimits.Default
+            .withMaxChunkLineBytes(1)
+            .withMaxChunkExtensionBytes(0)
+            .withMaxTrailerLineBytes(1)
+            .withMaxTrailerSectionBytes(2)
+            .withMaxTrailerCount(0)
         )
       ),
       ""

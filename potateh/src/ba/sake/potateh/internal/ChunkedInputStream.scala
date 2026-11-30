@@ -6,24 +6,11 @@ import java.net.ProtocolException
 import scala.util.boundary
 
 import boundary.break
+import ba.sake.potateh.HttpLimits
 
 private[potateh] object ChunkedInputStream {
 
   final class BodyTooLargeException extends IOException("Request body exceeds configured limit")
-
-  final case class Limits(
-      maxChunkLineBytes: Int = 8192,
-      maxChunkExtensionBytes: Int = 65536,
-      maxTrailerLineBytes: Int = 8192,
-      maxTrailerSectionBytes: Int = 65536,
-      maxTrailerCount: Int = 100
-  ) {
-    require(maxChunkLineBytes >= 1, "maxChunkLineBytes must be at least 1")
-    require(maxChunkExtensionBytes >= 0, "maxChunkExtensionBytes must be at least 0")
-    require(maxTrailerLineBytes >= 0, "maxTrailerLineBytes must be at least 0")
-    require(maxTrailerSectionBytes >= 2, "maxTrailerSectionBytes must be at least 2")
-    require(maxTrailerCount >= 0, "maxTrailerCount must be at least 0")
-  }
 
 }
 
@@ -32,13 +19,12 @@ private[potateh] object ChunkedInputStream {
   */
 private[potateh] final class ChunkedInputStream(
     private val input: InputStream,
-    private val limits: ChunkedInputStream.Limits = ChunkedInputStream.Limits(),
-    private val maxBodyBytes: Option[Long] = None
+    private val limits: HttpLimits = HttpLimits.Default
 ) extends InputStream {
   if (input == null) throw new NullPointerException("input")
-  require(maxBodyBytes.forall(_ >= 0), "maxBodyBytes must be nonnegative")
 
-  private var bodyBudget = maxBodyBytes.getOrElse(Long.MaxValue)
+  private val limitedBody = limits.maxBodyBytes.nonEmpty
+  private var bodyBudget = limits.maxBodyBytes.getOrElse(Long.MaxValue)
   private var remaining = 0L
   private var needsDelimiter = false
   private var complete = false
@@ -130,7 +116,7 @@ private[potateh] final class ChunkedInputStream(
     }
     extensionBytes += extra
     validateExtensions(line, index)
-    if (maxBodyBytes.nonEmpty) {
+    if (limitedBody) {
       if (size > bodyBudget) {
         throw new ChunkedInputStream.BodyTooLargeException()
       }
