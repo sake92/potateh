@@ -100,6 +100,9 @@ the callback runs on connection workers and should complete promptly.
 Handlers run synchronously and may execute concurrently across connections.
 Requests on each connection are handled in order.
 
+`ResponseBody.bytes` takes ownership of its array without copying it, so do not
+modify the array after passing it in.
+
 Read a request body through `request.body`, an `InputStream`. For streaming
 responses, use `ResponseBody.Writer` with a synchronous `OutputStream => Unit`
 callback. Body streams belong to their exchange: use them only inside the

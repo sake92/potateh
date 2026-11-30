@@ -183,7 +183,10 @@ object ResponseBody {
       private[potateh] val value: Array[Byte]
   ) extends ResponseBody
 
-  def bytes(value: Array[Byte]): ResponseBody = new Bytes(value.clone())
+  /** Takes ownership of `value` without copying it. Do not modify the array after passing it in; the server writes it
+    * as it is when the response is sent.
+    */
+  def bytes(value: Array[Byte]): ResponseBody = new Bytes(value)
 
   final class Writer private (
       val length: Option[Long],

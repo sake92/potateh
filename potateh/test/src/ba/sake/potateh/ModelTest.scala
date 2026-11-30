@@ -156,6 +156,11 @@ class ModelTest extends munit.FunSuite {
     intercept[IllegalArgumentException](original.limits.withMaxBodyBytes(Some(-1)))
     intercept[IllegalArgumentException](original.timeouts.withRequestHeadTimeout(Duration.Zero))
   }
+  test("bytes bodies take ownership of the array without copying") {
+    val array = Array[Byte](1, 2, 3)
+    val body = ResponseBody.bytes(array).asInstanceOf[ResponseBody.Bytes]
+    assert(body.value eq array)
+  }
   test("response updates retain the writer and leave the original unchanged") {
     val output = new java.io.ByteArrayOutputStream()
     val writer = ResponseBody.Writer()(out => out.write(42)).withLength(Some(1))
