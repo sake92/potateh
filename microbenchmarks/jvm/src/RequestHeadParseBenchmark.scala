@@ -1,6 +1,7 @@
 package ba.sake.potateh
 
 import java.io.InputStream
+import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets.US_ASCII
 
 import ba.sake.potateh.internal.{ConnectionInput, ReadTimeout, RequestHeadParser}
@@ -33,6 +34,21 @@ class RequestHeadParseBenchmark {
 
   /** One full head: line reading, field split, target and Host validation, with the per-connection field buffer. */
   @Benchmark def parse(): Option[RequestHeadParser.RequestHead] = RequestHeadParser.read(input, limits, fields)
+
+  /** As parse, then a Request with its raw path and query, as a router reads them. */
+  @Benchmark def parseAndTarget(): Int = {
+    val parsed = RequestHeadParser.read(input, limits, fields).get
+    val request = {
+      Request(parsed.method, parsed.target, HttpVersion.Http11, Headers.trusted(parsed.headers), body, address, address)
+    }
+    request.rawPath.fold(0)(_.length) + request.rawQuery.fold(0)(_.length)
+  }
+
+  private val address = new InetSocketAddress(0)
+  private val body = new RequestBody {
+    override def trailers: Option[Headers] = None
+    override def read(): Int = -1
+  }
 
   /** The validation Exchange used to repeat on parsed headers, for reference against Headers.trusted. */
   @Benchmark def revalidate(): Headers = Headers.from(headers)

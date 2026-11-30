@@ -51,6 +51,31 @@ class ResponseHeadPrepareBenchmark {
     sink.count
   }
 
+  private val arenaBody = "ok".getBytes
+  private val arenaHeaders = Headers("Content-Type" -> "text/plain")
+
+  /** A whole already-encoded response, built per request and written with its body, as a ResponseBody.bytes. */
+  @Benchmark def bytesResponse(): Long = writeWithBody(
+    Response(headers = arenaHeaders, body = ResponseBody.bytes(arenaBody))
+  )
+
+  /** As bytesResponse, through a Writer with a known length: the boxed Option and closure an adapter used to avoid a
+    * copy.
+    */
+  @Benchmark def writerResponse(): Long = {
+    val bytes = arenaBody
+    writeWithBody(
+      Response(headers = arenaHeaders, body = ResponseBody.Writer(Some(bytes.length.toLong))(out => out.write(bytes)))
+    )
+  }
+
+  private def writeWithBody(response: Response): Long = {
+    val plan = ResponseHeadWriter.prepareInto("GET", "HTTP/1.1", response, false, head)
+    head.writeTo(sink)
+    ResponseHeadWriter.writeBody(sink, response.body, plan.framing)
+    sink.count
+  }
+
   /** As buildAndWrite, through Headers.unchecked: the writer's validation only. */
   @Benchmark def buildUncheckedAndWrite(): Long = {
     val built = response.withHeaders(Headers.unchecked(fields))
