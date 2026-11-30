@@ -1,6 +1,7 @@
 package ba.sake.potateh.internal
 
 import java.io.OutputStream
+import java.nio.charset.StandardCharsets.US_ASCII
 
 import scala.util.boundary
 
@@ -27,8 +28,12 @@ private[potateh] object ResponseHeadWriter {
   /** How the body follows a head serialized into a [[HeadBuffer]]. */
   final case class Plan(framing: Framing, closes: Boolean)
 
-  @volatile private var cachedDateSecond = Long.MinValue
-  @volatile private var cachedDate = ""
+  /** The `Date` field line for one second. Published as one reference, so a reader never pairs a second with the text
+    * of another.
+    */
+  private final class DateLine(val second: Long, val bytes: Array[Byte])
+
+  @volatile private var cachedDateLine = new DateLine(Long.MinValue, Array.emptyByteArray)
 
   def length(body: ResponseBody): Option[Long] = body match {
     case ResponseBody.Empty          => Some(0L)
@@ -97,9 +102,7 @@ private[potateh] object ResponseHeadWriter {
     }
     if (status == 426) validateUpgrade(response.headers)
     if (!hasDate) {
-      head.appendAscii("Date: ")
-      head.appendAscii(currentHttpDate())
-      head.appendAscii("\r\n")
+      head.appendBytes(currentDateLine())
     }
     if (!forbidden) {
       if (status == 205) head.appendAscii("Content-Length: 0\r\n")
@@ -267,16 +270,15 @@ private[potateh] object ResponseHeadWriter {
     }
   }
 
-  private def currentHttpDate(): String = {
+  private def currentDateLine(): Array[Byte] = {
     val now = System.currentTimeMillis()
     val second = Math.floorDiv(now, 1000L)
-    val cached = cachedDate
-    if (cachedDateSecond == second && cached.nonEmpty) cached
+    val cached = cachedDateLine
+    if (cached.second == second) cached.bytes
     else {
-      val formatted = httpDate(now)
-      cachedDate = formatted
-      cachedDateSecond = second
-      formatted
+      val line = new DateLine(second, s"Date: ${httpDate(now)}\r\n".getBytes(US_ASCII))
+      cachedDateLine = line
+      line.bytes
     }
   }
 
@@ -418,6 +420,12 @@ private[potateh] object ResponseHeadWriter {
         }
         length += digits
       }
+    }
+
+    private[ResponseHeadWriter] def appendBytes(value: Array[Byte]): Unit = {
+      ensure(value.length)
+      System.arraycopy(value, 0, bytes, length, value.length)
+      length += value.length
     }
 
     private[ResponseHeadWriter] def append(value: Char): Unit = {
