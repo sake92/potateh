@@ -83,15 +83,14 @@ local const nativeFixture = (fixture.asNative()) {
   moduleDeps = new Listing { core.native }
 }
 
-local const microBenchmarks = (fixture.asNative()) {
-  id = "micro-benchmarks"
-  root = "microbenchmarks"
-  sources = new Listing { "src" }
-  scalaNativeVersion = nativeVersion
-  multithreading = true
-  mode = "release-fast"
-  moduleDeps = new Listing { core.native }
-  mainClass = "ba.sake.potateh.RequestHeadBenchmark"
+local const jmhBenchmarks: ScalaModule = new {
+  id = "header-jmh"
+  root = "benchmarks/jmh"
+  scalaVersion = core.jvm.scalaVersion
+  javaVersion = core.jvm.javaVersion
+  javaHome = read("env:JAVA_HOME")
+  moduleDeps { core.jvm }
+  deps { "org.openjdk.jmh:jmh-core:1.37" }
 }
 
 local const httpBenchmark: ScalaModule = new {
@@ -121,16 +120,7 @@ modules {
   core.native_test
   fixture
   nativeFixture
-  microBenchmarks
-  new ScalaModule {
-    id = "header-jmh"
-    root = "microbenchmarks/jvm"
-    scalaVersion = core.jvm.scalaVersion
-    javaVersion = core.jvm.javaVersion
-    javaHome = read("env:JAVA_HOME")
-    moduleDeps { core.jvm }
-    deps { "org.openjdk.jmh:jmh-core:1.37" }
-  }
+  jmhBenchmarks
   httpBenchmark
   nativeHttpBenchmark
 }
