@@ -13,15 +13,13 @@ import boundary.break
 private[potateh] final class FixedLengthOutputStream(
     private val output: OutputStream,
     length: Long
-) extends OutputStream {
+) extends FramedOutputStream {
   if (output == null) throw new NullPointerException("output")
   require(length >= 0, "Negative body length")
 
   private var remaining = length
-  private var closed = false
-  private var failure: Option[IOException] = None
 
-  def isComplete: Boolean = closed && remaining == 0 && failure.isEmpty
+  def isComplete: Boolean = isClosed && remaining == 0 && !failed
 
   override def write(value: Int): Unit = {
     checkWritable()
@@ -49,27 +47,12 @@ private[potateh] final class FixedLengthOutputStream(
     catch { case error: IOException => fail(error) }
   }
 
-  override def close(): Unit = finish(flushSink = true)
-
-  def finish(flushSink: Boolean): Unit = boundary {
-    if (closed) break()
-    closed = true
-    failure.foreach(throw _)
+  protected def end(flushSink: Boolean): Unit = {
     if (remaining != 0) fail(new IOException("Too few response body bytes"))
     if (flushSink) {
       try output.flush()
       catch { case error: IOException => fail(error) }
     }
-  }
-
-  private def checkWritable(): Unit = {
-    failure.foreach(throw _)
-    if (closed) throw new IOException("Response body stream is closed")
-  }
-
-  private def fail(error: IOException): Nothing = {
-    failure = Some(error)
-    throw error
   }
 
 }

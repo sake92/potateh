@@ -12,15 +12,15 @@ import boundary.break
 private[potateh] final class FixedLengthInputStream(
     private val input: InputStream,
     length: Long
-) extends InputStream {
+) extends FramedInputStream {
   if (input == null) throw new NullPointerException("input")
   require(length >= 0, "Negative body length")
 
   private var remaining = length
-  private var closed = false
-  private var failure: Option[IOException] = None
 
-  def isComplete: Boolean = remaining == 0 && failure.isEmpty
+  def isComplete: Boolean = remaining == 0 && !failed
+
+  def trailers: Option[ba.sake.potateh.Headers] = if (isComplete) FramedInputStream.NoTrailers else None
 
   override def read(): Int = boundary {
     checkReadable()
@@ -136,18 +136,6 @@ private[potateh] final class FixedLengthInputStream(
     val estimate = try input.available()
     catch { case error: IOException => fail(error) }
     math.min(remaining, estimate.toLong).toInt
-  }
-
-  override def close(): Unit = closed = true
-
-  private def checkReadable(): Unit = {
-    if (closed) throw new IOException("Request body stream is closed")
-    failure.foreach(throw _)
-  }
-
-  private def fail(error: IOException): Nothing = {
-    failure = Some(error)
-    throw error
   }
 
 }

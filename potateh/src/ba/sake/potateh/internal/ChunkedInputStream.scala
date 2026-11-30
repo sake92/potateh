@@ -20,7 +20,7 @@ private[potateh] object ChunkedInputStream {
 private[potateh] final class ChunkedInputStream(
     private val input: InputStream,
     private val limits: HttpLimits = HttpLimits.Default
-) extends InputStream {
+) extends FramedInputStream {
   if (input == null) throw new NullPointerException("input")
 
   private val limitedBody = limits.maxBodyBytes.nonEmpty
@@ -29,8 +29,6 @@ private[potateh] final class ChunkedInputStream(
   private var needsDelimiter = false
   private var complete = false
   private var extensionBytes = 0
-  private var closed = false
-  private var failure: Option[IOException] = None
 
   private var trailerFields = ba.sake.potateh.Headers.empty
 
@@ -38,7 +36,7 @@ private[potateh] final class ChunkedInputStream(
     Option.when(isComplete)(trailerFields)
   }
 
-  def isComplete: Boolean = complete && failure.isEmpty
+  def isComplete: Boolean = complete && !failed
 
   override def read(): Int = {
     checkReadable()
@@ -90,8 +88,6 @@ private[potateh] final class ChunkedInputStream(
     try math.min(remaining, input.available().toLong).toInt
     catch { case error: IOException => fail(error) }
   }
-
-  override def close(): Unit = closed = true
 
   private def prepareChunk(): Boolean = boundary {
     if (complete) break(false)
@@ -242,15 +238,5 @@ private[potateh] final class ChunkedInputStream(
   private def invalid(message: String): Nothing = throw new ProtocolException(
     message
   )
-
-  private def checkReadable(): Unit = {
-    if (closed) throw new IOException("Request body stream is closed")
-    failure.foreach(throw _)
-  }
-
-  private def fail(error: IOException): Nothing = {
-    failure = Some(error)
-    throw error
-  }
 
 }

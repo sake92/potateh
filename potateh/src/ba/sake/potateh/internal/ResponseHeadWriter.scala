@@ -206,16 +206,11 @@ private[potateh] object ResponseHeadWriter {
         case bytes: ResponseBody.Bytes   => scoped.write(bytes.value)
         case writer: ResponseBody.Writer => writer.write(scoped)
       }
-      stream match {
-        case fixed: FixedLengthOutputStream if deferFixedLengthFlush => fixed.finish(flushSink = false)
-        case _                                                       => stream.close()
-      }
+      stream.finish(flushSink = !deferFixedLengthFlush || !framing.isInstanceOf[FixedLength])
     } finally scoped.deactivate()
   }
 
-  private final class CloseDelimitedOutputStream(output: OutputStream) extends OutputStream {
-    private var closed = false
-
+  private final class CloseDelimitedOutputStream(output: OutputStream) extends FramedOutputStream {
     override def write(value: Int): Unit = {
       checkWritable()
       output.write(value)
@@ -231,13 +226,8 @@ private[potateh] object ResponseHeadWriter {
       output.flush()
     }
 
-    override def close(): Unit = {
-      closed = true
-      output.flush()
-    }
-
-    private def checkWritable(): Unit = {
-      if (closed) throw new java.io.IOException("Response body is closed")
+    protected def end(flushSink: Boolean): Unit = {
+      if (flushSink) output.flush()
     }
   }
 

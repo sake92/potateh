@@ -58,7 +58,7 @@ private[potateh] final class Exchange(
   }
 
   private val transport = new TransportOutput()
-  private val framed: InputStream = head.framing match {
+  private val framed: FramedInputStream = head.framing match {
     case RequestHeadParser.NoBody              => new FixedLengthInputStream(input, 0)
     case RequestHeadParser.FixedLength(length) =>
       new FixedLengthInputStream(input, length)
@@ -66,20 +66,13 @@ private[potateh] final class Exchange(
       new ChunkedInputStream(input, limits)
   }
 
-  private def complete: Boolean = framed match {
-    case body: FixedLengthInputStream => body.isComplete
-    case body: ChunkedInputStream     => body.isComplete
-    case _                            => false
-  }
+  private def complete: Boolean = framed.isComplete
 
   private val body = new RequestBody {
     private var closed = false
     override def trailers: Option[Headers] = {
       checkLifetime()
-      framed match {
-        case chunks: ChunkedInputStream => chunks.trailers
-        case _                          => Option.when(complete)(Headers.empty)
-      }
+      framed.trailers
     }
     override def read(): Int = consume(framed.read())
     override def readAllBytes(): Array[Byte] = consume(framed.readAllBytes())

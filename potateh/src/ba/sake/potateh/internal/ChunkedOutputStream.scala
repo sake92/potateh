@@ -12,15 +12,13 @@ import boundary.break
   */
 private[potateh] final class ChunkedOutputStream(
     private val output: OutputStream
-) extends OutputStream {
+) extends FramedOutputStream {
   if (output == null) throw new NullPointerException("output")
 
   private val delimiter = "\r\n".getBytes(US_ASCII)
   private val singleHeader = "1\r\n".getBytes(US_ASCII)
   private val ending = "0\r\n\r\n".getBytes(US_ASCII)
-  private var closed = false
   private var complete = false
-  private var failure: Option[IOException] = None
 
   def isComplete: Boolean = complete
 
@@ -51,25 +49,12 @@ private[potateh] final class ChunkedOutputStream(
     catch { case error: IOException => fail(error) }
   }
 
-  override def close(): Unit = boundary {
-    if (closed) break()
-    closed = true
-    failure.foreach(throw _)
+  protected def end(flushSink: Boolean): Unit = {
     try {
       output.write(ending)
-      output.flush()
+      if (flushSink) output.flush()
       complete = true
     } catch { case error: IOException => fail(error) }
-  }
-
-  private def checkWritable(): Unit = {
-    failure.foreach(throw _)
-    if (closed) throw new IOException("Response body stream is closed")
-  }
-
-  private def fail(error: IOException): Nothing = {
-    failure = Some(error)
-    throw error
   }
 
 }
