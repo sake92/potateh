@@ -53,10 +53,7 @@ private[potateh] final class ChunkedInputStream(
   }
 
   override def read(buffer: Array[Byte], offset: Int, length: Int): Int = {
-    if (buffer == null) throw new NullPointerException("buffer")
-    if (offset < 0 || length < 0 || offset > buffer.length || length > buffer.length - offset) {
-      throw new IndexOutOfBoundsException()
-    }
+    Io.checkRange(buffer, offset, length)
     checkReadable()
     if (length == 0) 0
     else {
@@ -136,19 +133,19 @@ private[potateh] final class ChunkedInputStream(
   private def validateExtensions(line: String, start: Int): Unit = {
     var index = start
     while (index < line.length) {
-      index = skipOws(line, index)
+      index = HttpSyntax.skipOws(line, index)
       if (index == line.length || line.charAt(index) != ';') {
         invalid("Invalid chunk extension")
       }
-      index = skipOws(line, index + 1)
+      index = HttpSyntax.skipOws(line, index + 1)
       val nameStart = index
       while (index < line.length && HttpSyntax.isToken(line.charAt(index))) {
         index += 1
       }
       if (index == nameStart) invalid("Missing chunk extension name")
-      val equals = skipOws(line, index)
+      val equals = HttpSyntax.skipOws(line, index)
       if (equals < line.length && line.charAt(equals) == '=') {
-        index = skipOws(line, equals + 1)
+        index = HttpSyntax.skipOws(line, equals + 1)
         if (index == line.length) invalid("Missing chunk extension value")
         if (line.charAt(index) == '"') {
           index = skipQuotedExtension(line, index + 1)
@@ -229,15 +226,6 @@ private[potateh] final class ChunkedInputStream(
     val next = input.read()
     if (next == -1) throw new EOFException("Truncated chunked request body")
     next
-  }
-
-  private def skipOws(line: String, start: Int): Int = {
-    var index = start
-    while (
-      index < line.length && (line
-        .charAt(index) == ' ' || line.charAt(index) == '\t')
-    ) index += 1
-    index
   }
 
   private def hexDigit(c: Char): Int = {

@@ -20,11 +20,7 @@ private[potateh] final class ResponseCompletion {
       callbacks.clear()
       pending.foreach { callback =>
         try callback()
-        catch {
-          case NonFatal(error) =>
-            try report(error)
-            catch { case NonFatal(_) => () }
-        }
+        catch { case NonFatal(error) => Io.bestEffort(report(error)) }
       }
     }
   }

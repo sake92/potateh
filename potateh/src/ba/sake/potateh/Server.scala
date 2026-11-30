@@ -26,8 +26,7 @@ object Server {
       new Server(engine)
     } catch {
       case error: Throwable =>
-        try socket.close()
-        catch { case _: java.io.IOException => () }
+        internal.Io.closeQuietly(socket)
         throw error
     }
   }

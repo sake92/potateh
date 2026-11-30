@@ -32,10 +32,7 @@ private[potateh] final class FixedLengthOutputStream(
   }
 
   override def write(buffer: Array[Byte], offset: Int, length: Int): Unit = boundary {
-    if (buffer == null) throw new NullPointerException("buffer")
-    if (offset < 0 || length < 0 || offset > buffer.length || length > buffer.length - offset) {
-      throw new IndexOutOfBoundsException()
-    }
+    Io.checkRange(buffer, offset, length)
     checkWritable()
     if (length == 0) break()
     if (length.toLong > remaining) {

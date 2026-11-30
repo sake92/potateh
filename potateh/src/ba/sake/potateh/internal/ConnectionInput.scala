@@ -45,9 +45,7 @@ private[potateh] final class ConnectionInput(
   }
 
   override def read(bytes: Array[Byte], offset: Int, length: Int): Int = {
-    if (offset < 0 || length < 0 || offset > bytes.length || length > bytes.length - offset) {
-      throw new IndexOutOfBoundsException()
-    }
+    Io.checkRange(bytes, offset, length)
     if (length == 0) 0
     else if (position < limit) {
       val count = math.min(length, limit - position)
@@ -143,7 +141,7 @@ private[potateh] final class ConnectionInput(
       if (remaining <= 0) {
         throw new SocketTimeoutException("Request head deadline exceeded")
       }
-      readTimeout.set(math.max(1L, (remaining + 999999L) / 1000000L).toInt)
+      readTimeout.set(Io.ceilMillis(remaining).toInt)
     }
   }
 }

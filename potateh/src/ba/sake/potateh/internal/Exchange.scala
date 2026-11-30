@@ -97,9 +97,7 @@ private[potateh] final class Exchange(
       } else consume(framed.readNBytes(length))
     }
     override def read(bytes: Array[Byte], offset: Int, length: Int): Int = {
-      if (offset < 0 || length < 0 || offset > bytes.length || length > bytes.length - offset) {
-        throw new IndexOutOfBoundsException()
-      }
+      Io.checkRange(bytes, offset, length)
       if (length == 0) {
         check()
         0
@@ -145,9 +143,8 @@ private[potateh] final class Exchange(
             case _: SocketTimeoutException                   => HttpStatus.RequestTimeout
             case _                                           => HttpStatus.BadRequest
           }
-          try reject(code)
-          catch { case NonFatal(_) => () }
-          closeSocket()
+          Io.bestEffort(reject(code))
+          Io.closeQuietly(socket)
           throw error
       }
     }
@@ -158,10 +155,8 @@ private[potateh] final class Exchange(
     catch {
       case NonFatal(error) =>
         if (!transportFailure.contains(error)) {
-          try config.onError(error)
-          catch { case NonFatal(_) => () }
-          try reject(HttpStatus.InternalServerError)
-          catch { case NonFatal(_) => () }
+          Io.bestEffort(config.onError(error))
+          Io.bestEffort(reject(HttpStatus.InternalServerError))
         }
         false
     } finally {
@@ -257,9 +252,6 @@ private[potateh] final class Exchange(
       transport.flush()
     }
   }
-
-  private def closeSocket(): Unit = try socket.close()
-  catch { case _: IOException => () }
 
 }
 

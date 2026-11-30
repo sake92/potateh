@@ -18,6 +18,7 @@ import scala.util.boundary
 import scala.util.control.NonFatal
 
 import boundary.break
+import Io.{ceilMillis, closeQuietly}
 import ba.sake.potateh.*
 
 /** One executor task per admitted connection, including queued connections. */
@@ -53,7 +54,7 @@ private[potateh] final class BlockingServer(
       } else {
         phase = ConnectionPhase.Closed
         removeConnection(this)
-        close(socket)
+        closeQuietly(socket)
         owner = null
         signalLifecycle()
       }
@@ -97,7 +98,7 @@ private[potateh] final class BlockingServer(
     private def flushIfCurrent(armedGeneration: Long): Unit = synchronized {
       if (generation == armedGeneration) {
         try flushIfPending()
-        catch { case _: IOException => BlockingServer.this.close(socket) }
+        catch { case _: IOException => closeQuietly(socket) }
       }
     }
 
@@ -171,12 +172,12 @@ private[potateh] final class BlockingServer(
       }
       state = State.Stopping
       stopOwner = self
-      closeListener()
+      closeQuietly(listener)
       connections.asScala.foreach { connection =>
         val phase = connection.phase
         if (phase == ConnectionPhase.Queued || phase == ConnectionPhase.Idle) {
           connection.phase = ConnectionPhase.Closed
-          close(connection.socket)
+          closeQuietly(connection.socket)
           if (phase == ConnectionPhase.Queued) removeConnection(connection)
         }
       }
@@ -196,7 +197,7 @@ private[potateh] final class BlockingServer(
           try lifecycleChanged.awaitNanos(deadline - System.nanoTime())
           catch { case _: InterruptedException => interrupted = true }
         }
-        connections.asScala.foreach(c => close(c.socket))
+        connections.asScala.foreach(c => closeQuietly(c.socket))
       }
       flushScheduler.stop()
       writeDeadlines.foreach(_.stop())
@@ -225,7 +226,7 @@ private[potateh] final class BlockingServer(
       val ownedThreads = Vector(acceptThread)
       ownedThreads.filterNot(_ eq self).foreach { thread =>
         while (thread.isAlive && deadline - System.nanoTime() > 0) {
-          try thread.join(millis(deadline - System.nanoTime()))
+          try thread.join(ceilMillis(deadline - System.nanoTime()))
           catch { case _: InterruptedException => interrupted = true }
         }
       }
@@ -264,13 +265,13 @@ private[potateh] final class BlockingServer(
           }
         }
         admitted match {
-          case None             => close(socket)
+          case None             => closeQuietly(socket)
           case Some(connection) =>
             // Executors may run inline; never hold lifecycle while submitting.
             try executor.execute(connection)
             catch {
               case error: Throwable =>
-                close(socket)
+                closeQuietly(socket)
                 withLifecycle {
                   connection.phase = ConnectionPhase.Closed
                   removeConnection(connection)
@@ -287,7 +288,7 @@ private[potateh] final class BlockingServer(
       case _: IOException if !running => ()
       case NonFatal(_)                => stop()
     } finally {
-      closeListener()
+      closeQuietly(listener)
       if (running) stop()
     }
   }
@@ -318,8 +319,8 @@ private[potateh] final class BlockingServer(
           // Initial silent sockets are bounded by the absolute head deadline.
           val headStart = System.nanoTime()
           val initialTimeout = {
-            if (first) millis(config.timeouts.requestHeadTimeout.toNanos).toInt
-            else millis(config.timeouts.idleTimeout.toNanos).toInt
+            if (first) ceilMillis(config.timeouts.requestHeadTimeout.toNanos).toInt
+            else ceilMillis(config.timeouts.idleTimeout.toNanos).toInt
           }
           val next = input.peek(initialTimeout)
           if (next == -1) break()
@@ -385,7 +386,7 @@ private[potateh] final class BlockingServer(
         try output.flushIfPending()
         catch { case _: IOException => () }
       }
-      close(socket)
+      closeQuietly(socket)
       output.stopTimer()
     }
   }
@@ -402,14 +403,8 @@ private[potateh] final class BlockingServer(
           .bytes
       )
       output.flush()
-    } finally close(socket)
+    } finally closeQuietly(socket)
   }
-
-  private def closeListener(): Unit = try listener.close()
-  catch { case _: IOException => () }
-
-  private def close(socket: Socket): Unit = try socket.close()
-  catch { case _: IOException => () }
 
   private def removeConnection(connection: Connection): Unit = {
     val removed = connections.remove(connection)
@@ -417,9 +412,5 @@ private[potateh] final class BlockingServer(
   }
 
   private def anyConnection(predicate: Connection => Boolean): Boolean = connections.asScala.exists(predicate)
-
-  private def millis(nanos: Long): Long = {
-    math.max(1L, (nanos + 999999L) / 1000000L)
-  }
 
 }

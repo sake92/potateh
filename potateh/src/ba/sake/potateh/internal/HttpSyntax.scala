@@ -48,7 +48,7 @@ private[potateh] object HttpSyntax {
     }
   }
 
-  private def isOws(c: Char): Boolean = c == ' ' || c == '\t'
+  inline def isOws(c: Char): Boolean = c == ' ' || c == '\t'
 
   private def isFieldValueChar(c: Char): Boolean = c == '\t' || (c >= ' ' && c != 127 && c <= 255)
 
@@ -69,12 +69,16 @@ private[potateh] object HttpSyntax {
   def trimOws(value: String): String = {
     var start = 0
     var end = value.length
-    while (start < end && (value.charAt(start) == ' ' || value.charAt(start) == '\t')) start += 1
-    while (
-      end > start && (value
-        .charAt(end - 1) == ' ' || value.charAt(end - 1) == '\t')
-    ) end -= 1
+    while (start < end && isOws(value.charAt(start))) start += 1
+    while (end > start && isOws(value.charAt(end - 1))) end -= 1
     value.substring(start, end)
+  }
+
+  /** The index of the first non-OWS character of `line` at or after `start`. */
+  def skipOws(line: String, start: Int): Int = {
+    var index = start
+    while (index < line.length && isOws(line.charAt(index))) index += 1
+    index
   }
 
   def isToken(c: Char): Boolean = {

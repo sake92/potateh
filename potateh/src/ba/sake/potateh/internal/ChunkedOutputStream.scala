@@ -34,10 +34,7 @@ private[potateh] final class ChunkedOutputStream(
   }
 
   override def write(buffer: Array[Byte], offset: Int, length: Int): Unit = boundary {
-    if (buffer == null) throw new NullPointerException("buffer")
-    if (offset < 0 || length < 0 || offset > buffer.length || length > buffer.length - offset) {
-      throw new IndexOutOfBoundsException()
-    }
+    Io.checkRange(buffer, offset, length)
     checkWritable()
     if (length == 0) break()
     val header = (Integer.toHexString(length) + "\r\n").getBytes(US_ASCII)

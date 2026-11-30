@@ -35,10 +35,7 @@ private[potateh] final class FixedLengthInputStream(
   }
 
   override def read(buffer: Array[Byte], offset: Int, length: Int): Int = boundary {
-    if (buffer == null) throw new NullPointerException("buffer")
-    if (offset < 0 || length < 0 || offset > buffer.length || length > buffer.length - offset) {
-      throw new IndexOutOfBoundsException()
-    }
+    Io.checkRange(buffer, offset, length)
     checkReadable()
     if (length == 0) break(0)
     if (remaining == 0) break(-1)
