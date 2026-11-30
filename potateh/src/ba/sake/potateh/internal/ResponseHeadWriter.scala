@@ -33,6 +33,12 @@ private[potateh] object ResponseHeadWriter {
     */
   private final class DateLine(val second: Long, val bytes: Array[Byte])
 
+  /** `" <code> <reason>\r\n"` for every status from 100 to 599, so a head appends its status line with one copy. */
+  private val statusLines: Array[Array[Byte]] = Array.tabulate(500) { index =>
+    val code = index + 100
+    s" $code ${HttpStatus.reason(code)}\r\n".getBytes(US_ASCII)
+  }
+
   @volatile private var cachedDateLine = new DateLine(Long.MinValue, Array.emptyByteArray)
 
   def length(body: ResponseBody): Option[Long] = body match {
@@ -65,8 +71,9 @@ private[potateh] object ResponseHeadWriter {
   ): Plan = {
     val status = response.status
     validateStatus(method, status)
-    val forbidden = status == 204
-    val metadata = method == "HEAD" || status == 304
+    val forbidden = status == HttpStatus.NoContent
+    val upgrade = status == HttpStatus.UpgradeRequired
+    val metadata = method == "HEAD" || status == HttpStatus.NotModified
     val size = {
       if (metadata && response.body == ResponseBody.Empty) None
       else length(response.body)
@@ -75,11 +82,7 @@ private[potateh] object ResponseHeadWriter {
     val closes = close || framing == CloseDelimited
     head.reset()
     head.appendAscii(version.wire)
-    head.append(' ')
-    head.appendLong(status)
-    head.append(' ')
-    head.appendAscii(reason(status))
-    head.appendAscii("\r\n")
+    head.appendBytes(statusLines(status - 100))
     // One pass checks engine-managed names, validates every field, and serializes. A failure here has written only to
     // the buffer, so it fails the response before commitment; Headers.unchecked relies on this.
     var hasDate = false
@@ -90,7 +93,7 @@ private[potateh] object ResponseHeadWriter {
       val name = field.name
       require(
         !isEngineManagedHeader(name) ||
-          (status == 426 && name.length == 7 && HttpSyntax.equalsIgnoreCaseAscii(name, "Upgrade")),
+          (upgrade && name.length == 7 && HttpSyntax.equalsIgnoreCaseAscii(name, "Upgrade")),
         "Engine owns framing and connection headers"
       )
       if (!hasDate && name.length == 4 && HttpSyntax.equalsIgnoreCaseAscii(name, "Date")) hasDate = true
@@ -100,12 +103,12 @@ private[potateh] object ResponseHeadWriter {
       head.appendAscii("\r\n")
       index += 1
     }
-    if (status == 426) validateUpgrade(response.headers)
+    if (upgrade) validateUpgrade(response.headers)
     if (!hasDate) {
       head.appendBytes(currentDateLine())
     }
     if (!forbidden) {
-      if (status == 205) head.appendAscii("Content-Length: 0\r\n")
+      if (status == HttpStatus.ResetContent) head.appendAscii("Content-Length: 0\r\n")
       else {
         size.foreach { value =>
           head.appendAscii("Content-Length: ")
@@ -117,9 +120,9 @@ private[potateh] object ResponseHeadWriter {
     if (framing == Chunked) {
       head.appendAscii("Transfer-Encoding: chunked\r\n")
     }
-    if (closes && status == 426) head.appendAscii("Connection: close, upgrade\r\n")
-    else if (status == 426 && version == HttpVersion.Http10) head.appendAscii("Connection: keep-alive, upgrade\r\n")
-    else if (status == 426) head.appendAscii("Connection: upgrade\r\n")
+    if (closes && upgrade) head.appendAscii("Connection: close, upgrade\r\n")
+    else if (upgrade && version == HttpVersion.Http10) head.appendAscii("Connection: keep-alive, upgrade\r\n")
+    else if (upgrade) head.appendAscii("Connection: upgrade\r\n")
     else if (closes) head.appendAscii("Connection: close\r\n")
     else if (version == HttpVersion.Http10) {
       head.appendAscii("Connection: keep-alive\r\n")
@@ -160,7 +163,7 @@ private[potateh] object ResponseHeadWriter {
       size: Option[Long],
       version: HttpVersion
   ): Framing = {
-    if (forbidden || metadata || status == 205) NoBody
+    if (forbidden || metadata || status == HttpStatus.ResetContent) NoBody
     else {
       size match {
         case Some(value)                           => FixedLength(value)
@@ -354,38 +357,6 @@ private[potateh] object ResponseHeadWriter {
     if (value < 10) "0" + value else value.toString
   }
 
-  private def reason(status: Int): String = status match {
-    case 100 => "Continue"
-    case 200 => "OK"
-    case 201 => "Created"
-    case 202 => "Accepted"
-    case 204 => "No Content"
-    case 205 => "Reset Content"
-    case 206 => "Partial Content"
-    case 301 => "Moved Permanently"
-    case 302 => "Found"
-    case 303 => "See Other"
-    case 304 => "Not Modified"
-    case 307 => "Temporary Redirect"
-    case 308 => "Permanent Redirect"
-    case 400 => "Bad Request"
-    case 401 => "Unauthorized"
-    case 403 => "Forbidden"
-    case 404 => "Not Found"
-    case 405 => "Method Not Allowed"
-    case 408 => "Request Timeout"
-    case 411 => "Length Required"
-    case 413 => "Content Too Large"
-    case 414 => "URI Too Long"
-    case 417 => "Expectation Failed"
-    case 431 => "Request Header Fields Too Large"
-    case 500 => "Internal Server Error"
-    case 501 => "Not Implemented"
-    case 503 => "Service Unavailable"
-    case 505 => "HTTP Version Not Supported"
-    case _   => ""
-  }
-
   /** A reusable response-head buffer, one per connection. */
   final class HeadBuffer {
     private var bytes = new Array[Byte](HeadBuffer.InitialCapacity)
@@ -426,13 +397,6 @@ private[potateh] object ResponseHeadWriter {
       ensure(value.length)
       System.arraycopy(value, 0, bytes, length, value.length)
       length += value.length
-    }
-
-    private[ResponseHeadWriter] def append(value: Char): Unit = {
-      val byte = if (value <= 0xff) value.toByte else '?'.toByte
-      ensure(1)
-      bytes(length) = byte
-      length += 1
     }
 
     private[ResponseHeadWriter] def appendAscii(value: String): Unit = {

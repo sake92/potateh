@@ -141,9 +141,9 @@ private[potateh] final class Exchange(
         case error: IOException =>
           failure = Some(error)
           val code = error match {
-            case _: ChunkedInputStream.BodyTooLargeException => 413
-            case _: SocketTimeoutException                   => 408
-            case _                                           => 400
+            case _: ChunkedInputStream.BodyTooLargeException => HttpStatus.ContentTooLarge
+            case _: SocketTimeoutException                   => HttpStatus.RequestTimeout
+            case _                                           => HttpStatus.BadRequest
           }
           try reject(code)
           catch { case NonFatal(_) => () }
@@ -160,7 +160,7 @@ private[potateh] final class Exchange(
         if (!transportFailure.contains(error)) {
           try config.onError(error)
           catch { case NonFatal(_) => () }
-          try reject(500)
+          try reject(HttpStatus.InternalServerError)
           catch { case NonFatal(_) => () }
         }
         false
@@ -174,29 +174,29 @@ private[potateh] final class Exchange(
   private def process(): Boolean = boundary {
     head.framing match {
       case RequestHeadParser.FixedLength(size) if limits.maxBodyBytes.exists(size > _) =>
-        reject(413)
+        reject(HttpStatus.ContentTooLarge)
         break(false)
       case _ => ()
     }
     if (head.method == "CONNECT") {
-      reject(501)
+      reject(HttpStatus.NotImplemented)
       break(false)
     }
     val expectations = HttpSyntax.listElements(headers.all("Expect")).getOrElse {
-      reject(417)
+      reject(HttpStatus.ExpectationFailed)
       break(false)
     }
     if (expectations.exists(value => !HttpSyntax.equalsIgnoreCaseAscii(value, "100-continue"))) {
-      reject(417)
+      reject(HttpStatus.ExpectationFailed)
       break(false)
     }
     expectContinue = expectations.nonEmpty
     val options = HttpSyntax.listElements(headers.all("Connection")).getOrElse {
-      reject(400)
+      reject(HttpStatus.BadRequest)
       break(false)
     }
     if (!HttpSyntax.areTokens(options)) {
-      reject(400)
+      reject(HttpStatus.BadRequest)
       break(false)
     }
     def hasOption(option: String): Boolean = options.exists(value => HttpSyntax.equalsIgnoreCaseAscii(value, option))

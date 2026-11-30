@@ -38,6 +38,20 @@ class ResponseHeadWriterTest extends munit.FunSuite {
       "HTTP/1.1 201 Created\r\nDate: " + date + "\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\nContent-Length: 1\r\n\r\n"
     )
   }
+  test("status lines carry the standard reason phrase, or an empty one") {
+    def statusLine(response: Response): String = {
+      text(prepare("GET", HttpVersion.Http11, response, false).bytes).takeWhile(_ != '\r')
+    }
+    assertEquals(statusLine(Response(HttpStatus.Ok)), "HTTP/1.1 200 OK")
+    assertEquals(statusLine(Response(HttpStatus.TooManyRequests)), "HTTP/1.1 429 Too Many Requests")
+    assertEquals(
+      statusLine(Response(HttpStatus.UpgradeRequired, Headers("Upgrade" -> "h2c"))),
+      "HTTP/1.1 426 Upgrade Required"
+    )
+    assertEquals(statusLine(Response(299)), "HTTP/1.1 299 ")
+    assertEquals(statusLine(Response(599)), "HTTP/1.1 599 ")
+  }
+
   test("serializes all permitted Latin-1 field bytes") {
     val value = "\t" + (128 to 255).map(_.toChar).mkString
     val response = Response(headers = Headers("Date" -> date, "X-Bytes" -> value))

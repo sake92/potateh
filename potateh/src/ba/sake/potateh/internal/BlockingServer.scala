@@ -336,7 +336,7 @@ private[potateh] final class BlockingServer(
               reject(socket, output, error.responseCode)
               break()
             case _: SocketTimeoutException =>
-              reject(socket, output, 408)
+              reject(socket, output, HttpStatus.RequestTimeout)
               break()
           }
           input.clearHeadDeadline()
