@@ -30,26 +30,36 @@ flowchart TD
     end
 ```
 
+## Execution and admission
+
 Connections can run concurrently; exchanges on each connection run sequentially.
 The default executor uses a cached platform-thread pool with no task queue.
 `Server.start(config.withExecutor(executor))(handle)` accepts a caller-owned executor, including
-a JVM virtual-thread executor. Queued and running connections both count toward
-`maxConnections`; excess connections and rejected submissions are closed.
-Supplied executors must execute tasks or reject by throwing, rather than silently
-discarding them. Inline execution serves connections on the accept thread.
-Idle persistent connections retain both their worker and their admission slot;
-a small fixed pool can therefore stall requests even below `maxConnections`.
-The listener backlog is a separate OS queue, configured with `withBacklog`
-(default 128); the OS may cap or ignore the requested size.
-The initial head deadline starts when a connection task begins; executor queue
-waiting is outside the I/O timeout budget.
-The parser enforces an absolute request-head deadline; body reads use socket
-timeouts, while the optional scheduler bounds individual socket writes. Handler
-computation has no execution deadline.
+a JVM virtual-thread executor. Supplied executors must execute tasks or reject by
+throwing, rather than silently discarding them. Inline execution serves
+connections on the accept thread.
+
+Queued and running connections both count toward `maxConnections`; excess
+connections and rejected submissions are closed. Idle persistent connections
+retain both their worker and their admission slot, so a small fixed pool can
+stall requests even below `maxConnections`. The listener backlog is a separate
+OS queue, configured with `withBacklog` (default 128); the OS may cap or ignore
+the requested size.
+
 The normal request path reads a volatile server state and transitions the
 connection atomically between `Queued`, `Idle`, `Active` and `Closed`. The
 lifecycle mutex is used only for admission, shutdown transitions and waits, so
 request handling does not serialize through one server-wide lock.
+
+## Timeouts
+
+The parser enforces an absolute request-head deadline. The initial deadline
+starts when a connection task begins, so executor queue waiting is outside the
+I/O timeout budget. Body reads use socket timeouts, while the optional
+`WriteDeadlines` scheduler bounds individual socket writes. Handler computation
+has no execution deadline.
+
+## Exchanges and connection reuse
 
 The exchange owns stream lifetimes and protocol decisions, including lazy
 `100 Continue`, bodyless responses and connection reuse. A response writer may
@@ -60,20 +70,28 @@ For a waiting `Expect: 100-continue` client, `100 Continue` precedes such a
 writer's head. Other responses with an incomplete body signal closure in their
 head. Unread bodies are not drained; terminal framing failures also prevent
 reuse.
+
+## Errors
+
 Application and cleanup exceptions caught during an exchange are reported through
 `ServerConfig.onError` (default: print the stack trace to stderr). Transport
 disconnects and response send/flush failures are ordinary connection closure and
 are not reported. Reporting runs synchronously on the connection worker and may
 run concurrently across connections. Nonfatal reporter exceptions are ignored.
+Parser errors and failures outside the exchange are not delivered to this
+callback.
+
 Before commitment, exchange failure produces a 500 unless a body-read failure
 already selected a protocol error; after commitment it closes the connection
-without a second response. Parser errors and failures outside the exchange are
-not delivered to this callback.
+without a second response.
+
 The response-head writer validates every response field name and value while it
 serializes them, so it is the one check that guards the wire. `Headers.from`
 also validates eagerly, to report errors where fields are built. Adapters with
 their own header model use `Headers.unchecked`, so an invalid field fails at
 serialization, before commitment, as a 500.
+
+## Shutdown
 
 `Server.stop()` stops admission, closes idle/head-reading connections, allows
 active exchanges the configured shutdown grace, then closes remaining sockets.
@@ -82,6 +100,8 @@ shutdown. It waits for running connection tasks within the remaining budget,
 shuts down its default executor and joins owned infrastructure threads. A supplied
 executor remains caller-owned and usable after the server stops.
 Applications own when to call it; there is no automatic shutdown hook.
+
+## Code layout and scope
 
 The public API is in `potateh/src/ba/sake/potateh`; connection, exchange and codec
 implementation details are in its `internal` package. Applications may supply an
