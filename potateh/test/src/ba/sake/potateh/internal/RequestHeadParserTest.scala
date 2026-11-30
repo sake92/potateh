@@ -3,7 +3,7 @@ package ba.sake.potateh.internal
 import java.io.{BufferedInputStream, ByteArrayInputStream, IOException, InputStream}
 import java.nio.charset.StandardCharsets.ISO_8859_1
 
-import ba.sake.potateh.HttpLimits
+import ba.sake.potateh.{HttpLimits, HttpVersion}
 import RequestHeadParser._
 
 class RequestHeadParserTest extends munit.FunSuite {
@@ -14,7 +14,7 @@ class RequestHeadParserTest extends munit.FunSuite {
     )
     assertEquals(head.method, "CuStOm")
     assertEquals(head.target, "/a%2Fb?q=x")
-    assertEquals(head.version, "HTTP/1.1")
+    assertEquals(head.version, HttpVersion.Http11)
     assertEquals(
       head.headers,
       Vector(
@@ -153,7 +153,7 @@ class RequestHeadParserTest extends munit.FunSuite {
   test("acceptsOneLeadingCrlfAndHigherHttp1MinorVersions") {
     for (minor <- 2 to 9) {
       val head = parse(s"\r\nGET / HTTP/1.$minor\r\nHost: x\r\n\r\n")
-      assertEquals(head.version, "HTTP/1.1")
+      assertEquals(head.version, HttpVersion.Http11)
     }
     rejected("\r\n\r\nGET / HTTP/1.1\r\nHost: x\r\n\r\n", 400)
     rejected("\rXGET / HTTP/1.1\r\nHost: x\r\n\r\n", 400)

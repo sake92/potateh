@@ -44,7 +44,7 @@ private[potateh] object ResponseHeadWriter {
   /** Complete validation before the connection owner commits a single byte. */
   def prepare(
       method: String,
-      version: String,
+      version: HttpVersion,
       response: Response,
       close: Boolean
   ): Prepared = {
@@ -58,7 +58,7 @@ private[potateh] object ResponseHeadWriter {
     */
   def prepareInto(
       method: String,
-      version: String,
+      version: HttpVersion,
       response: Response,
       close: Boolean,
       head: HeadBuffer
@@ -74,7 +74,7 @@ private[potateh] object ResponseHeadWriter {
     val framing = selectFraming(forbidden, metadata, status, size, version)
     val closes = close || framing == CloseDelimited
     head.reset()
-    head.appendAscii(version)
+    head.appendAscii(version.wire)
     head.append(' ')
     head.appendLong(status)
     head.append(' ')
@@ -118,10 +118,10 @@ private[potateh] object ResponseHeadWriter {
       head.appendAscii("Transfer-Encoding: chunked\r\n")
     }
     if (closes && status == 426) head.appendAscii("Connection: close, upgrade\r\n")
-    else if (status == 426 && version == "HTTP/1.0") head.appendAscii("Connection: keep-alive, upgrade\r\n")
+    else if (status == 426 && version == HttpVersion.Http10) head.appendAscii("Connection: keep-alive, upgrade\r\n")
     else if (status == 426) head.appendAscii("Connection: upgrade\r\n")
     else if (closes) head.appendAscii("Connection: close\r\n")
-    else if (version == "HTTP/1.0") {
+    else if (version == HttpVersion.Http10) {
       head.appendAscii("Connection: keep-alive\r\n")
     }
     head.appendAscii("\r\n")
@@ -158,14 +158,14 @@ private[potateh] object ResponseHeadWriter {
       metadata: Boolean,
       status: Int,
       size: Option[Long],
-      version: String
+      version: HttpVersion
   ): Framing = {
     if (forbidden || metadata || status == 205) NoBody
     else {
       size match {
-        case Some(value)                   => FixedLength(value)
-        case None if version == "HTTP/1.1" => Chunked
-        case None                          => CloseDelimited
+        case Some(value)                           => FixedLength(value)
+        case None if version == HttpVersion.Http11 => Chunked
+        case None                                  => CloseDelimited
       }
     }
   }

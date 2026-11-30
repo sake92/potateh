@@ -398,7 +398,7 @@ private[potateh] final class BlockingServer(
     try {
       output.write(
         ResponseHeadWriter
-          .prepare("GET", "HTTP/1.1", Response(code), true)
+          .prepare("GET", HttpVersion.Http11, Response(code), true)
           .bytes
       )
       output.flush()

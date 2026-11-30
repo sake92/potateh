@@ -16,7 +16,7 @@ class ResponseHeadWriterTest extends munit.FunSuite {
   private def prepared(
       body: ResponseBody,
       method: String = "GET",
-      version: String = "HTTP/1.1",
+      version: HttpVersion = HttpVersion.Http11,
       status: Int = 200
   ) = {
     prepare(
@@ -34,7 +34,7 @@ class ResponseHeadWriterTest extends munit.FunSuite {
       ResponseBody.bytes(Array[Byte](42))
     )
     assertEquals(
-      text(prepare("GET", "HTTP/1.1", response, false).bytes),
+      text(prepare("GET", HttpVersion.Http11, response, false).bytes),
       "HTTP/1.1 201 Created\r\nDate: " + date + "\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\nContent-Length: 1\r\n\r\n"
     )
   }
@@ -43,14 +43,14 @@ class ResponseHeadWriterTest extends munit.FunSuite {
     val response = Response(headers = Headers("Date" -> date, "X-Bytes" -> value))
     val expected = s"HTTP/1.1 200 OK\r\nDate: $date\r\nX-Bytes: $value\r\nContent-Length: 0\r\n\r\n"
     assertEquals(
-      prepare("GET", "HTTP/1.1", response, false).bytes.toSeq,
+      prepare("GET", HttpVersion.Http11, response, false).bytes.toSeq,
       expected.getBytes(ISO_8859_1).toSeq
     )
   }
   test("preserves application header order before managed chunked and connection fields") {
     val headers = Headers("Set-Cookie" -> "a=1", "Date" -> date, "Set-Cookie" -> "b=2")
     val response = Response(200, headers, ResponseBody.Writer()(_ => ()))
-    val result = prepare("GET", "HTTP/1.1", response, true)
+    val result = prepare("GET", HttpVersion.Http11, response, true)
     assertEquals(
       text(result.bytes),
       "HTTP/1.1 200 OK\r\nSet-Cookie: a=1\r\nDate: " + date +
@@ -66,7 +66,7 @@ class ResponseHeadWriterTest extends munit.FunSuite {
     )
     val writer = ResponseBody.Writer()(_ => ())
     assertEquals(prepared(writer).framing, Chunked)
-    val old = prepared(writer, version = "HTTP/1.0")
+    val old = prepared(writer, version = HttpVersion.Http10)
     assertEquals(old.framing, CloseDelimited)
     assert(old.closes)
     assert(!text(old.bytes).contains("Transfer-Encoding"))
@@ -110,17 +110,19 @@ class ResponseHeadWriterTest extends munit.FunSuite {
   }
   test("requires valid upgrade protocols for 426 and manages the connection option") {
     val response = Response(426, Headers("Upgrade" -> "HTTP/2.0, websocket"))
-    val persistent = text(prepare("GET", "HTTP/1.1", response, false).bytes)
+    val persistent = text(prepare("GET", HttpVersion.Http11, response, false).bytes)
     assert(persistent.contains("Upgrade: HTTP/2.0, websocket\r\n"))
     assert(persistent.contains("Connection: upgrade\r\n"))
-    val closing = text(prepare("GET", "HTTP/1.1", response, true).bytes)
+    val closing = text(prepare("GET", HttpVersion.Http11, response, true).bytes)
     assert(closing.contains("Connection: close, upgrade\r\n"))
-    val old = text(prepare("GET", "HTTP/1.0", response, false).bytes)
+    val old = text(prepare("GET", HttpVersion.Http10, response, false).bytes)
     assert(old.contains("Connection: keep-alive, upgrade\r\n"))
     for (value <- List("", ",,", "HTTP/", "/2", "HTTP/2/3", "bad protocol")) {
-      intercept[IllegalArgumentException](prepare("GET", "HTTP/1.1", Response(426, Headers("Upgrade" -> value)), false))
+      intercept[IllegalArgumentException](
+        prepare("GET", HttpVersion.Http11, Response(426, Headers("Upgrade" -> value)), false)
+      )
     }
-    intercept[IllegalArgumentException](prepare("GET", "HTTP/1.1", Response(426), false))
+    intercept[IllegalArgumentException](prepare("GET", HttpVersion.Http11, Response(426), false))
   }
   test(
     "rejects conflicts, response splitting, informational responses and tunnels before emission"
@@ -139,7 +141,7 @@ class ResponseHeadWriterTest extends munit.FunSuite {
         intercept[IllegalArgumentException](
           prepare(
             "GET",
-            "HTTP/1.1",
+            HttpVersion.Http11,
             Response(headers = Headers(variant -> "x")),
             false
           )
@@ -159,7 +161,7 @@ class ResponseHeadWriterTest extends munit.FunSuite {
     ) {
       intercept[IllegalArgumentException](Headers(name -> value))
       intercept[IllegalArgumentException](
-        prepare("GET", "HTTP/1.1", Response(headers = Headers.unchecked(Vector(name -> value))), false)
+        prepare("GET", HttpVersion.Http11, Response(headers = Headers.unchecked(Vector(name -> value))), false)
       )
     }
     for (status <- List(99, 100, 101, 199, 600)) {
@@ -193,7 +195,7 @@ class ResponseHeadWriterTest extends munit.FunSuite {
   }
   test("adds Date and preserves supplied Date") {
     assert(
-      text(prepare("GET", "HTTP/1.1", Response(), false).bytes).matches(
+      text(prepare("GET", HttpVersion.Http11, Response(), false).bytes).matches(
         "(?s).*Date: [A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT\r\n.*"
       )
     )
@@ -242,18 +244,18 @@ class ResponseHeadWriterTest extends munit.FunSuite {
       text(out.toByteArray)
     }
     val large = Response(headers = Headers("Date" -> date, "X-Large" -> ("v" * 20000)))
-    prepareInto("GET", "HTTP/1.1", large, false, buffer)
+    prepareInto("GET", HttpVersion.Http11, large, false, buffer)
     assert(written().contains("X-Large: " + ("v" * 20000) + "\r\n"))
     val sized = {
       Response(headers = Headers("Date" -> date), body = ResponseBody.bytes(new Array[Byte](1234567890 % 100000)))
     }
-    val plan = prepareInto("GET", "HTTP/1.1", sized, false, buffer)
+    val plan = prepareInto("GET", HttpVersion.Http11, sized, false, buffer)
     assertEquals(plan, Plan(FixedLength(67890), false))
     assertEquals(written(), "HTTP/1.1 200 OK\r\nDate: " + date + "\r\nContent-Length: 67890\r\n\r\n")
     intercept[IllegalArgumentException] {
-      prepareInto("GET", "HTTP/1.1", Response(headers = Headers("Content-Length" -> "1")), false, buffer)
+      prepareInto("GET", HttpVersion.Http11, Response(headers = Headers("Content-Length" -> "1")), false, buffer)
     }
-    val empty = prepareInto("GET", "HTTP/1.0", Response(headers = Headers("Date" -> date)), true, buffer)
+    val empty = prepareInto("GET", HttpVersion.Http10, Response(headers = Headers("Date" -> date)), true, buffer)
     assertEquals(empty, Plan(FixedLength(0), true))
     assertEquals(written(), "HTTP/1.0 200 OK\r\nDate: " + date + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
   }
@@ -266,7 +268,7 @@ class ResponseHeadWriterTest extends munit.FunSuite {
         ResponseBody.Writer(Some(length))(_ => ())
       )
       assertEquals(
-        text(prepare("GET", "HTTP/1.1", response, false).bytes),
+        text(prepare("GET", HttpVersion.Http11, response, false).bytes),
         s"HTTP/1.1 599 \r\nDate: $date\r\nContent-Length: $length\r\n\r\n"
       )
     }

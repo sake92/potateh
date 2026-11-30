@@ -36,7 +36,7 @@ object ResponseHeadBenchmark {
       var i = 0
       var checksum = 0L
       while (i < iterations) {
-        val prepared = ResponseHeadWriter.prepare("GET", "HTTP/1.1", response, false)
+        val prepared = ResponseHeadWriter.prepare("GET", HttpVersion.Http11, response, false)
         checksum += prepared.bytes.length + prepared.bytes(i % prepared.bytes.length)
         i += 1
       }

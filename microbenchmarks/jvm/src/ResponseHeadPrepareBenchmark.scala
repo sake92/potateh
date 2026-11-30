@@ -36,7 +36,7 @@ class ResponseHeadPrepareBenchmark {
   }
 
   @Benchmark def prepareAndWrite(): Long = {
-    ResponseHeadWriter.prepareInto("GET", "HTTP/1.1", response, false, head)
+    ResponseHeadWriter.prepareInto("GET", HttpVersion.Http11, response, false, head)
     head.writeTo(sink)
     sink.count
   }
@@ -46,7 +46,7 @@ class ResponseHeadPrepareBenchmark {
     */
   @Benchmark def buildAndWrite(): Long = {
     val built = response.withHeaders(Headers.from(fields))
-    ResponseHeadWriter.prepareInto("GET", "HTTP/1.1", built, false, head)
+    ResponseHeadWriter.prepareInto("GET", HttpVersion.Http11, built, false, head)
     head.writeTo(sink)
     sink.count
   }
@@ -70,7 +70,7 @@ class ResponseHeadPrepareBenchmark {
   }
 
   private def writeWithBody(response: Response): Long = {
-    val plan = ResponseHeadWriter.prepareInto("GET", "HTTP/1.1", response, false, head)
+    val plan = ResponseHeadWriter.prepareInto("GET", HttpVersion.Http11, response, false, head)
     head.writeTo(sink)
     ResponseHeadWriter.writeBody(sink, response.body, plan.framing)
     sink.count
@@ -79,7 +79,7 @@ class ResponseHeadPrepareBenchmark {
   /** As buildAndWrite, through Headers.unchecked: the writer's validation only. */
   @Benchmark def buildUncheckedAndWrite(): Long = {
     val built = response.withHeaders(Headers.unchecked(fields))
-    ResponseHeadWriter.prepareInto("GET", "HTTP/1.1", built, false, head)
+    ResponseHeadWriter.prepareInto("GET", HttpVersion.Http11, built, false, head)
     head.writeTo(sink)
     sink.count
   }

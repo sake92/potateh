@@ -6,7 +6,7 @@ import scala.collection.immutable.ArraySeq
 import scala.util.boundary
 
 import boundary.break
-import ba.sake.potateh.HttpLimits
+import ba.sake.potateh.{HttpLimits, HttpVersion}
 import HttpSyntax.{areTokens, isTokenName}
 
 /** Strict HTTP/1.x head parsing. The caller owns and reuses the input stream. After a parse failure the connection must
@@ -25,7 +25,7 @@ private[potateh] object RequestHeadParser {
   final case class RequestHead(
       method: String,
       target: String,
-      version: String,
+      version: HttpVersion,
       headers: Vector[(name: String, value: String)],
       framing: BodyFraming
   )
@@ -127,11 +127,11 @@ private[potateh] object RequestHeadParser {
       }
     }
     val headers = fields.result()
-    if (hostCount > 1 || (version == "HTTP/1.1" && hostCount == 0)) {
+    if (hostCount > 1 || (version == HttpVersion.Http11 && hostCount == 0)) {
       fail(400, "Missing or repeated Host")
     }
     if (hostCount == 1) {
-      if (host.isEmpty && version == "HTTP/1.1" && target.startsWith("/")) {
+      if (host.isEmpty && version == HttpVersion.Http11 && target.startsWith("/")) {
         fail(400, "Empty Host for origin-form request")
       }
       RequestTargetValidation.validateHost(host)
@@ -140,7 +140,7 @@ private[potateh] object RequestHeadParser {
     Some(RequestHead(method, target, version, headers, framing))
   }
 
-  private def parseVersion(suppliedVersion: String): String = {
+  private def parseVersion(suppliedVersion: String): HttpVersion = {
     if (
       suppliedVersion.length != 8 || !suppliedVersion.startsWith("HTTP/") ||
       suppliedVersion.charAt(5) < '0' || suppliedVersion.charAt(5) > '9' ||
@@ -149,7 +149,7 @@ private[potateh] object RequestHeadParser {
       fail(400, "Invalid HTTP version")
     }
     if (suppliedVersion.charAt(5) != '1') fail(505, "Unsupported HTTP version")
-    if (suppliedVersion == "HTTP/1.0") "HTTP/1.0" else "HTTP/1.1"
+    if (suppliedVersion == "HTTP/1.0") HttpVersion.Http10 else HttpVersion.Http11
   }
 
   private def readLine(
@@ -197,13 +197,13 @@ private[potateh] object RequestHeadParser {
       contentLength: String,
       contentLengthCount: Int,
       transferEncodings: Vector[String],
-      version: String
+      version: HttpVersion
   ): BodyFraming = {
     if (contentLengthCount > 0 && transferEncodings.nonEmpty) {
       fail(400, "Conflicting body framing")
     }
     if (transferEncodings.nonEmpty) {
-      if (version == "HTTP/1.0") fail(400, "Transfer-Encoding on HTTP/1.0")
+      if (version == HttpVersion.Http10) fail(400, "Transfer-Encoding on HTTP/1.0")
       val codings = HttpSyntax
         .listElements(transferEncodings)
         .getOrElse(fail(400, "Too many empty transfer codings"))

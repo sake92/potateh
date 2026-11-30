@@ -54,7 +54,7 @@ class ResponseLifecycleTest extends munit.FunSuite {
       val head = RequestHeadParser.RequestHead(
         scenario.method,
         "/upload",
-        "HTTP/1.1",
+        HttpVersion.Http11,
         Vector("Host" -> "localhost"),
         RequestHeadParser.NoBody
       )

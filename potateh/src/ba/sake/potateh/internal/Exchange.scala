@@ -199,16 +199,12 @@ private[potateh] final class Exchange(
       reject(400)
       break(false)
     }
-    val persistent = !options.exists(value => HttpSyntax.equalsIgnoreCaseAscii(value, "close")) &&
-      (head.version == "HTTP/1.1" || options.exists(value => HttpSyntax.equalsIgnoreCaseAscii(value, "keep-alive")))
-    val version = {
-      if (head.version == "HTTP/1.1") HttpVersion.Http11
-      else HttpVersion.Http10
-    }
+    def hasOption(option: String): Boolean = options.exists(value => HttpSyntax.equalsIgnoreCaseAscii(value, option))
+    val persistent = !hasOption("close") && (head.version == HttpVersion.Http11 || hasOption("keep-alive"))
     val request = new Request(
       head.method,
       head.target,
-      version,
+      head.version,
       headers,
       body,
       localAddress,
@@ -246,7 +242,7 @@ private[potateh] final class Exchange(
 
   /** Sends the 100 Continue a waiting client needs before its body, once, unless the body is already complete. */
   private def sendContinue(flush: Boolean): Unit = {
-    if (head.version == "HTTP/1.1" && !complete && !continued && expectContinue) {
+    if (head.version == HttpVersion.Http11 && !complete && !continued && expectContinue) {
       output.write(Exchange.Continue)
       if (flush) output.flush()
       continued = true
