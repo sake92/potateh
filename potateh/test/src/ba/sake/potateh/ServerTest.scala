@@ -483,7 +483,10 @@ class ServerTest extends munit.FunSuite {
     }
   }
   test("an echo writer streams the request body with transferTo and keeps the connection") {
-    withServer() { request =>
+    // The client reads the 300 KB echo one byte per call before sending the rest of the third body, which under load can
+    // outlast the shared 500 ms body read and write timeouts.
+    val patient = config.withTimeouts(config.timeouts.withBodyReadTimeout(5.seconds).withWriteTimeout(5.seconds))
+    withServer(patient) { request =>
       val length = request.headers.first("Content-Length").map(_.toLong)
       Response(body = ResponseBody.Writer(length)(out => request.body.transferTo(out)))
     } { server =>
