@@ -148,5 +148,5 @@ deder exec -t test
 
 See [architecture](ARCHITECTURE.md) for execution and lifecycle details,
 [conformance checks](conformance/README.md) for external checks and platform
-limitations, [HTTP](benchmarks/http/README.md) and [JMH](benchmarks/jmh/README.md)
+limitations, [HTTP](benchmarks/http/README.md) and [micro](benchmarks/micro/README.md)
 benchmarks, and [planned improvements](TODO.md).

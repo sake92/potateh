@@ -1,7 +1,7 @@
 package ba.sake.potateh
 
 import ba.sake.potateh.internal.{ConnectionInput, FixedLengthInputStream, ReadTimeout}
-import org.openjdk.jmh.annotations.*
+import microbench.*
 
 /** A Content-Length request body streamed to an output with `transferTo`, as an echo handler does. The body comes
   * through ConnectionInput's 8 KiB buffer, as on a real connection; the source and sink are in memory.

@@ -3,7 +3,7 @@ package ba.sake.potateh
 import java.io.OutputStream
 
 import ba.sake.potateh.internal.ResponseHeadWriter
-import org.openjdk.jmh.annotations.*
+import microbench.*
 
 /** The response-head work Exchange does per response: validate, serialize, write to the connection buffer. */
 @State(Scope.Thread)

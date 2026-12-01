@@ -1,13 +1,20 @@
 amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
 
-import "https://sake92.github.io/deder-plugins/config/deder-jmh/early-access/JmhPlugin.pkl" as Jmh
+import "https://sake92.github.io/deder-plugins/config/deder-microbench/early-access/MicrobenchPlugin.pkl" as Microbench
 
-plugins {
-  new Jmh.JmhPlugin {
-    version = "0.7.1-SNAPSHOT"
-    config { modules { ["jmh-benchmarks"] = new Jmh.ModuleOverride { enabled = true } } }
+// SMH runs the same JMH-style benchmarks on the JVM and Native.
+local const microbench = new Microbench.MicrobenchPlugin {
+  version = "0.7.1-SNAPSHOT"
+  config {
+    defaults { microbenchVersion = "1.0.1" }
+    modules {
+      ["benchmarks-jvm"] { enabled = true }
+      ["benchmarks-native"] { enabled = true }
+    }
   }
 }
+
+plugins { microbench }
 
 repositories {
   new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
@@ -82,14 +89,22 @@ local const nativeFixture = (fixture.asNative()) {
   moduleDeps = new Listing { core.native }
 }
 
-local const jmhBenchmarks: ScalaModule = new {
-  id = "jmh-benchmarks"
-  root = "benchmarks/jmh"
+// One set of microbenchmark sources (benchmarks/micro/src), run on the JVM and Native.
+local const microBenchmarks: ScalaModule = new {
+  id = "benchmarks-jvm"
+  root = "benchmarks/micro"
   scalaVersion = core.jvm.scalaVersion
   javaVersion = core.jvm.javaVersion
   javaHome = read("env:JAVA_HOME")
+  scalacOptions { "-release:21" }
   moduleDeps { core.jvm }
-  deps { "org.openjdk.jmh:jmh-core:1.37" }
+  deps { ...microbench.deps() }
+}
+local const nativeMicroBenchmarks = (microBenchmarks.asNative()) {
+  id = "benchmarks-native"
+  scalaNativeVersion = nativeVersion
+  multithreading = true
+  moduleDeps = new Listing { core.native }
 }
 
 local const httpBenchmark: ScalaModule = new {
@@ -119,7 +134,8 @@ modules {
   core.native_test
   fixture
   nativeFixture
-  jmhBenchmarks
+  microBenchmarks
+  nativeMicroBenchmarks
   httpBenchmark
   nativeHttpBenchmark
 }

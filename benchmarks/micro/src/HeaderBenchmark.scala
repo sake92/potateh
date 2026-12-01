@@ -1,7 +1,7 @@
 package ba.sake.potateh
 
 import ba.sake.potateh.internal.HttpSyntax
-import org.openjdk.jmh.annotations.*
+import microbench.*
 
 @State(Scope.Thread)
 class HeaderBenchmark {

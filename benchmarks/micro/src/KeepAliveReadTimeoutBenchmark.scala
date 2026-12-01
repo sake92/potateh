@@ -4,7 +4,7 @@ import java.net.{InetAddress, ServerSocket, Socket}
 import java.nio.charset.StandardCharsets.US_ASCII
 
 import ba.sake.potateh.internal.{ConnectionInput, ReadTimeout, RequestHeadParser}
-import org.openjdk.jmh.annotations.*
+import microbench.*
 
 /** The read-timeout work of one keep-alive request, as BlockingServer and Exchange do it: idle peek, head deadline,
   * head parse and, for POST, the body read timeout and body read. The timeouts go to a real loopback socket, so

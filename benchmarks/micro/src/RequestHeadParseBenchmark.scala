@@ -1,11 +1,11 @@
 package ba.sake.potateh
 
 import java.io.InputStream
-import java.net.InetSocketAddress
+import java.net.{InetAddress, InetSocketAddress}
 import java.nio.charset.StandardCharsets.US_ASCII
 
 import ba.sake.potateh.internal.{ConnectionInput, ReadTimeout, RequestHeadParser}
-import org.openjdk.jmh.annotations.*
+import microbench.*
 
 /** Request-head parsing as the server does it: through ConnectionInput, with pipelined heads back to back. */
 @State(Scope.Thread)
@@ -44,7 +44,7 @@ class RequestHeadParseBenchmark {
     request.rawPath.fold(0)(_.length) + request.rawQuery.fold(0)(_.length)
   }
 
-  private val address = new InetSocketAddress(0)
+  private val address = new InetSocketAddress(InetAddress.getLoopbackAddress, 0)
   private val body = new RequestBody {
     override def trailers: Option[Headers] = None
     override def read(): Int = -1
