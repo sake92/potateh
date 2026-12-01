@@ -27,6 +27,7 @@
 import ba.sake.tupson.{*, given}
 
 case class Metric(score: Double, scoreError: Double | String, scoreUnit: String) derives JsonRW
+
 case class Result(
     benchmark: String,
     jmhVersion: String = "",
@@ -52,15 +53,19 @@ def strip(in: os.Path, out: os.Path): Unit = {
 
 case class Row(score: Double, error: Double, unit: String)
 
-def load(path: os.Path): Map[(String, String), Row] =
-  os.read(path).parseJson[List[Result]].map { r =>
-    val name = r.benchmark.stripPrefix(packagePrefix)
-    val params = r.params.toList.sorted.map((k, v) => s"$k=$v").mkString(",")
-    val error = r.primaryMetric.scoreError match
-      case d: Double => if d.isNaN then 0.0 else d
-      case _         => 0.0 // written as "NaN" when there are too few samples
-    (name, params) -> Row(r.primaryMetric.score, error, r.primaryMetric.scoreUnit)
-  }.toMap
+def load(path: os.Path): Map[(String, String), Row] = {
+  os.read(path)
+    .parseJson[List[Result]]
+    .map { r =>
+      val name = r.benchmark.stripPrefix(packagePrefix)
+      val params = r.params.toList.sorted.map((k, v) => s"$k=$v").mkString(",")
+      val error = r.primaryMetric.scoreError match
+        case d: Double => if d.isNaN then 0.0 else d
+        case _         => 0.0 // written as "NaN" when there are too few samples
+      (name, params) -> Row(r.primaryMetric.score, error, r.primaryMetric.scoreUnit)
+    }
+    .toMap
+}
 
 def pct(head: Double, base: Double): Double = if base == 0 then 0 else (head - base) / base * 100
 
@@ -83,17 +88,20 @@ def diff(basePath: os.Path, headPath: os.Path): Unit = {
     if moved then flagged += 1
     println(cols(key._1, key._2) + f" ${b.score}%10.3f ${h.score}%10.3f $dt%+6.1f%%$mark")
   }
-  for (side, missing) <- List("base" -> (head.keySet -- base.keySet), "head" -> (base.keySet -- head.keySet)); key <- missing.toList.sorted do
-    println(s"(missing in $side) ${key._1} ${key._2}")
+  for
+    (side, missing) <- List("base" -> (head.keySet -- base.keySet), "head" -> (base.keySet -- head.keySet))
+    key <- missing.toList.sorted
+  do println(s"(missing in $side) ${key._1} ${key._2}")
   val unit = base.values.headOption.fold("")(_.unit)
   println(s"\nTime unit: $unit. $flagged of ${keys.size} rows flagged (!).")
 }
 
-def fmt(row: Row): String =
+def fmt(row: Row): String = {
   val digits = if row.score >= 100 then 0 else if row.score >= 10 then 1 else 2
   val score = BigDecimal(row.score).setScale(digits, BigDecimal.RoundingMode.HALF_UP).toString
   val error = BigDecimal(row.error).setScale(digits, BigDecimal.RoundingMode.HALF_UP).toString
   s"$score ± $error"
+}
 
 def table(jvmPath: os.Path, nativePath: os.Path): Unit = {
   val jvm = load(jvmPath)
@@ -105,7 +113,10 @@ def table(jvmPath: os.Path, nativePath: os.Path): Unit = {
   for key <- keys do {
     val j = jvm.get(key)
     val n = native.get(key)
-    val ratio = (for a <- j; b <- n if a.score > 0 yield f"${b.score / a.score}%.1f×").getOrElse("—")
+    val ratio = (for
+      a <- j
+      b <- n if a.score > 0
+    yield f"${b.score / a.score}%.1f×").getOrElse("—")
     println(s"| `${key._1}` | ${key._2.replace("=", " = ")} | ${j.fold("—")(fmt)} | ${n.fold("—")(fmt)} | $ratio |")
   }
 }
@@ -114,15 +125,28 @@ def run(dir: os.Path, platform: String, results: os.Path, benchArgs: Seq[String]
   println(s"==> Benchmarking $dir on $platform")
   // A stale file from an earlier run would otherwise pass for this run's results.
   os.remove(results)
-  os.proc("deder", "exec", "-m", s"benchmarks-$platform", "-t", "microbenchRun", "--", "-rf", "json", "-rff", results.toString, benchArgs)
-    .call(cwd = dir, stdout = os.Inherit, stderr = os.Inherit)
+  os.proc(
+    "deder",
+    "exec",
+    "-m",
+    s"benchmarks-$platform",
+    "-t",
+    "microbenchRun",
+    "--",
+    "-rf",
+    "json",
+    "-rff",
+    results.toString,
+    benchArgs
+  ).call(cwd = dir, stdout = os.Inherit, stderr = os.Inherit)
   // An empty result file is left behind when every fork fails.
   if !os.exists(results) || os.size(results) < 16 then sys.error(s"No benchmark results in $results")
 }
 
-def parsePlatform(p: String): String =
+def parsePlatform(p: String): String = {
   if !platforms(p) then sys.error(s"Unknown platform '$p', expected one of ${platforms.mkString(", ")}")
   p
+}
 
 def defaultArgs(args: Seq[String]): Seq[String] = if args.isEmpty then Seq(packagePrefix) else args
 
@@ -155,12 +179,12 @@ def runOne(platform: String, out: os.Path, args: Seq[String]): Unit = {
 }
 
 @main def bench(args: String*): Unit = args.toList match
-  case "diff" :: base :: head :: Nil       => diff(os.Path(base, os.pwd), os.Path(head, os.pwd))
-  case "strip" :: in :: out :: Nil         => strip(os.Path(in, os.pwd), os.Path(out, os.pwd))
-  case "table" :: jvm :: native :: Nil     => table(os.Path(jvm, os.pwd), os.Path(native, os.pwd))
-  case "run" :: platform :: out :: rest    => runOne(parsePlatform(platform), os.Path(out, os.pwd), rest)
-  case "compare" :: baseRef :: rest        => compare(baseRef, rest)
-  case _ =>
+  case "diff" :: base :: head :: Nil    => diff(os.Path(base, os.pwd), os.Path(head, os.pwd))
+  case "strip" :: in :: out :: Nil      => strip(os.Path(in, os.pwd), os.Path(out, os.pwd))
+  case "table" :: jvm :: native :: Nil  => table(os.Path(jvm, os.pwd), os.Path(native, os.pwd))
+  case "run" :: platform :: out :: rest => runOne(parsePlatform(platform), os.Path(out, os.pwd), rest)
+  case "compare" :: baseRef :: rest     => compare(baseRef, rest)
+  case _                                =>
     System.err.println(
       "usage: bench.scala -- compare <base-ref> [--platform jvm|native] [benchmark args...]" +
         " | run jvm|native OUT.json [benchmark args...] | diff BASE.json HEAD.json | strip RAW.json OUT.json" +
