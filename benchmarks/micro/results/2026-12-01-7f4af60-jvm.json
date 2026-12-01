@@ -1,0 +1,597 @@
+[
+  {
+    "benchmark": "ba.sake.potateh.BodyTransferBenchmark.transferTo",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "size": "2"
+    },
+    "primaryMetric": {
+      "score": 3.380520311770296,
+      "scoreError": 0.018308855275845175,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.BodyTransferBenchmark.transferTo",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "size": "16384"
+    },
+    "primaryMetric": {
+      "score": 335.24217757482427,
+      "scoreError": 20.505636749769902,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.BodyTransferBenchmark.transferTo",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "size": "1048576"
+    },
+    "primaryMetric": {
+      "score": 21330.550934688512,
+      "scoreError": 287.6128744701958,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.allValues",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "missing"
+    },
+    "primaryMetric": {
+      "score": 10.255237349910258,
+      "scoreError": 14.139014998172511,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.allValues",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "single"
+    },
+    "primaryMetric": {
+      "score": 29.075331653030002,
+      "scoreError": 0.13496058136406855,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.allValues",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "repeated"
+    },
+    "primaryMetric": {
+      "score": 83.17503866873228,
+      "scoreError": 122.4800553854086,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.firstValue",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "missing"
+    },
+    "primaryMetric": {
+      "score": 9.112289786498467,
+      "scoreError": 0.08399989187198748,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.firstValue",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "single"
+    },
+    "primaryMetric": {
+      "score": 23.013718479093974,
+      "scoreError": 0.737662871619699,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.firstValue",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "repeated"
+    },
+    "primaryMetric": {
+      "score": 22.897635676182365,
+      "scoreError": 0.2689300442066751,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.parseList",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "missing"
+    },
+    "primaryMetric": {
+      "score": 0.9923788170146803,
+      "scoreError": 2.143337571077357,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.parseList",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "single"
+    },
+    "primaryMetric": {
+      "score": 17.128049842878895,
+      "scoreError": 0.24730209104198117,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.parseList",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "repeated"
+    },
+    "primaryMetric": {
+      "score": 48.80295819893356,
+      "scoreError": 0.390104032555987,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.KeepAliveReadTimeoutBenchmark.request",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "get"
+    },
+    "primaryMetric": {
+      "score": 229.12433802069285,
+      "scoreError": 25.95563020982225,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.KeepAliveReadTimeoutBenchmark.request",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "post"
+    },
+    "primaryMetric": {
+      "score": 333.8374242079294,
+      "scoreError": 3.4274027022576985,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.parse",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena"
+    },
+    "primaryMetric": {
+      "score": 242.89242736592405,
+      "scoreError": 5.778302914862128,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.parse",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "browser"
+    },
+    "primaryMetric": {
+      "score": 929.0225684182011,
+      "scoreError": 17.949242296271247,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.parseAndTarget",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena"
+    },
+    "primaryMetric": {
+      "score": 267.31975086090176,
+      "scoreError": 3.527565076870402,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.parseAndTarget",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "browser"
+    },
+    "primaryMetric": {
+      "score": 719.8380363853861,
+      "scoreError": 1.9471522249049684,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.revalidate",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena"
+    },
+    "primaryMetric": {
+      "score": 16.297825122080837,
+      "scoreError": 0.07486453208050618,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.revalidate",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "browser"
+    },
+    "primaryMetric": {
+      "score": 134.1135561595983,
+      "scoreError": 0.9750399929122503,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 103.11429078591694,
+      "scoreError": 1.7679049543647087,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 188.03442005066248,
+      "scoreError": 4.464215912556207,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 417.14850025199485,
+      "scoreError": 5.286407040966225,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildUncheckedAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 57.673482051137604,
+      "scoreError": 0.6406175152610436,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildUncheckedAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 126.17015052791835,
+      "scoreError": 6.017479954134643,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildUncheckedAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 259.3407814507844,
+      "scoreError": 1.441517154879776,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.bytesResponse",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 62.21988775036747,
+      "scoreError": 0.7880620071756999,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.bytesResponse",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 61.70929788196685,
+      "scoreError": 0.26074696093273336,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.bytesResponse",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 62.078565056565274,
+      "scoreError": 0.43179638969932005,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.prepareAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 53.3661783112864,
+      "scoreError": 0.3363086736436407,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.prepareAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 118.63936832566301,
+      "scoreError": 3.3936103408455693,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.prepareAndWrite",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 249.70951814610908,
+      "scoreError": 0.8114759737093314,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.writerResponse",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 64.54078589409593,
+      "scoreError": 2.0020864004021295,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.writerResponse",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 64.68455835458637,
+      "scoreError": 1.596402981497652,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.writerResponse",
+    "forks": 1,
+    "jdkVersion": "21.0.13.1",
+    "jmhVersion": "JVM (OpenJDK 64-Bit Server VM) (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 64.41407327647177,
+      "scoreError": 1.3246648608021387,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "21.0.13.1+2-LTS",
+    "warmupIterations": 3
+  }
+]

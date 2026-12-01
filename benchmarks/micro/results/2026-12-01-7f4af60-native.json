@@ -1,0 +1,597 @@
+[
+  {
+    "benchmark": "ba.sake.potateh.BodyTransferBenchmark.transferTo",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "size": "2"
+    },
+    "primaryMetric": {
+      "score": 9.906621957770295,
+      "scoreError": 0.17262054737331894,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.BodyTransferBenchmark.transferTo",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "size": "16384"
+    },
+    "primaryMetric": {
+      "score": 255.91570070668368,
+      "scoreError": 2.3143716459428108,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.BodyTransferBenchmark.transferTo",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "size": "1048576"
+    },
+    "primaryMetric": {
+      "score": 14926.024791133916,
+      "scoreError": 88.73138667777738,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.allValues",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "missing"
+    },
+    "primaryMetric": {
+      "score": 25.048904693561873,
+      "scoreError": 1.503602211208014,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.allValues",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "single"
+    },
+    "primaryMetric": {
+      "score": 76.043762035739,
+      "scoreError": 1.6123866763662003,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.allValues",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "repeated"
+    },
+    "primaryMetric": {
+      "score": 138.7063580092162,
+      "scoreError": 8.233210634008145,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.firstValue",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "missing"
+    },
+    "primaryMetric": {
+      "score": 22.86851871194617,
+      "scoreError": 0.659625136777895,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.firstValue",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "single"
+    },
+    "primaryMetric": {
+      "score": 70.02937261812141,
+      "scoreError": 0.47453051358660864,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.firstValue",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "repeated"
+    },
+    "primaryMetric": {
+      "score": 70.05008332702442,
+      "scoreError": 0.3446876833660955,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.parseList",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "missing"
+    },
+    "primaryMetric": {
+      "score": 3.0420316531256355,
+      "scoreError": 0.14062311448770695,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.parseList",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "single"
+    },
+    "primaryMetric": {
+      "score": 67.75607318102988,
+      "scoreError": 1.2140220159571153,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.HeaderBenchmark.parseList",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "repeated"
+    },
+    "primaryMetric": {
+      "score": 111.41741984295406,
+      "scoreError": 5.315383250905837,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.KeepAliveReadTimeoutBenchmark.request",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "get"
+    },
+    "primaryMetric": {
+      "score": 536.3949912953071,
+      "scoreError": 7.647533591219305,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.KeepAliveReadTimeoutBenchmark.request",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "post"
+    },
+    "primaryMetric": {
+      "score": 751.9142127403176,
+      "scoreError": 4.29635061053241,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.parse",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena"
+    },
+    "primaryMetric": {
+      "score": 461.37659653418814,
+      "scoreError": 1.8437671948111534,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.parse",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "browser"
+    },
+    "primaryMetric": {
+      "score": 2155.1410021008223,
+      "scoreError": 5.110947915245771,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.parseAndTarget",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena"
+    },
+    "primaryMetric": {
+      "score": 514.0353700496817,
+      "scoreError": 2.2663522570282653,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.parseAndTarget",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "browser"
+    },
+    "primaryMetric": {
+      "score": 2211.968423165062,
+      "scoreError": 10.58001380989966,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.revalidate",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena"
+    },
+    "primaryMetric": {
+      "score": 64.47076522999089,
+      "scoreError": 0.3992818186213236,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.RequestHeadParseBenchmark.revalidate",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "browser"
+    },
+    "primaryMetric": {
+      "score": 872.8802740884294,
+      "scoreError": 3.596540242156029,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 296.2647887894831,
+      "scoreError": 1.553972173181185,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 813.5309006612351,
+      "scoreError": 5.358862711957091,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 1871.242765194572,
+      "scoreError": 9.108729743733619,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildUncheckedAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 222.93472512184456,
+      "scoreError": 1.2348453134476187,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildUncheckedAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 515.7314695521075,
+      "scoreError": 5.525460767888031,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.buildUncheckedAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 1159.4397516721058,
+      "scoreError": 13.543177690030818,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.bytesResponse",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 228.58321008418278,
+      "scoreError": 1.7620905418692887,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.bytesResponse",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 228.77994974774901,
+      "scoreError": 1.1461521593441568,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.bytesResponse",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 228.95150519872058,
+      "scoreError": 2.023799896576298,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.prepareAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 215.19903409901818,
+      "scoreError": 1.9535836396588686,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.prepareAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 501.88848589144055,
+      "scoreError": 2.4459999080125536,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.prepareAndWrite",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 1141.6657812042856,
+      "scoreError": 12.67512003551525,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.writerResponse",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "arena_text"
+    },
+    "primaryMetric": {
+      "score": 250.05082829056545,
+      "scoreError": 2.2672995456564804,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.writerResponse",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "typical_json"
+    },
+    "primaryMetric": {
+      "score": 250.45431049049216,
+      "scoreError": 3.703236268456691,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  },
+  {
+    "benchmark": "ba.sake.potateh.ResponseHeadPrepareBenchmark.writerResponse",
+    "forks": 1,
+    "jdkVersion": "N/A",
+    "jmhVersion": "Scala Native (JMH API 1.37)",
+    "measurementIterations": 5,
+    "params": {
+      "shape": "many_headers"
+    },
+    "primaryMetric": {
+      "score": 251.3007075367074,
+      "scoreError": 11.003566191008657,
+      "scoreUnit": "ns/op"
+    },
+    "vmVersion": "0.5.13",
+    "warmupIterations": 3
+  }
+]
