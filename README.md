@@ -12,8 +12,7 @@ A blocking HTTP/1 server for Scala 3, built for Scala Native and JVM.
 - **Persistent connections**: keep-alive, ordered pipelining and graceful shutdown.
 - **Pluggable execution**: platform threads by default, or bring your own executor, such as JVM virtual threads.
 - **TLS on the JVM**: supply an `SSLContext`-backed server socket factory.
-- **Fast**: on the JVM a minimal request head parses in ~0.25 µs and a response head is written
-  in ~60 ns ([benchmarks](#benchmarks)).
+- **Fast**: ~110k RPS with ~0.3 ms p99 latency on an M1 Pro laptop ([benchmarks](#benchmarks)).
 
 Routing, authentication, HTTP/2 and WebSockets belong outside this core.
 
@@ -29,6 +28,11 @@ mvn"ba.sake::potateh::0.7.0"
 ```
 
 ## Benchmarks
+
+~110k RPS with ~0.3 ms p99 latency, on both the JVM and Scala Native.
+
+Measured with `wrk` (16 threads, 16 keep-alive connections) against a plaintext `ok` response,
+on an Apple M1 Pro (10 cores, 16 GB RAM, macOS) with Java 21. `wrk` runs on the same machine.
 
 - [Microbenchmarks](benchmarks/micro/README.md): request and response head handling, headers and
   body transfer, on the JVM and Scala Native, with reference results.
