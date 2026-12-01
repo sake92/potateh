@@ -41,10 +41,16 @@ private[potateh] object ResponseHeadWriter {
 
   @volatile private var cachedDateLine = new DateLine(Long.MinValue, Array.emptyByteArray)
 
-  def length(body: ResponseBody): Option[Long] = body match {
-    case ResponseBody.Empty          => Some(0L)
-    case bytes: ResponseBody.Bytes   => Some(bytes.value.length.toLong)
-    case writer: ResponseBody.Writer => writer.length
+  /** Marks a body whose length is not known up front. */
+  private inline val UnknownLength = -1L
+
+  /** The body length, or [[UnknownLength]]; a primitive so a response allocates no `Option` for it. */
+  private def length(body: ResponseBody): Long = body match {
+    case ResponseBody.Empty          => 0L
+    case bytes: ResponseBody.Bytes   => bytes.value.length.toLong
+    case writer: ResponseBody.Writer =>
+      val known = writer.length
+      if (known.isEmpty) UnknownLength else known.get
   }
 
   /** Complete validation before the connection owner commits a single byte. */
@@ -75,7 +81,7 @@ private[potateh] object ResponseHeadWriter {
     val upgrade = status == HttpStatus.UpgradeRequired
     val metadata = method == "HEAD" || status == HttpStatus.NotModified
     val size = {
-      if (metadata && response.body == ResponseBody.Empty) None
+      if (metadata && response.body == ResponseBody.Empty) UnknownLength
       else length(response.body)
     }
     val framing = selectFraming(forbidden, metadata, status, size, version)
@@ -110,9 +116,9 @@ private[potateh] object ResponseHeadWriter {
     if (!forbidden) {
       if (status == HttpStatus.ResetContent) head.appendAscii("Content-Length: 0\r\n")
       else {
-        size.foreach { value =>
+        if (size != UnknownLength) {
           head.appendAscii("Content-Length: ")
-          head.appendLong(value)
+          head.appendLong(size)
           head.appendAscii("\r\n")
         }
       }
@@ -160,16 +166,14 @@ private[potateh] object ResponseHeadWriter {
       forbidden: Boolean,
       metadata: Boolean,
       status: Int,
-      size: Option[Long],
+      size: Long,
       version: HttpVersion
   ): Framing = {
     if (forbidden || metadata || status == HttpStatus.ResetContent) NoBody
     else {
-      size match {
-        case Some(value)                           => FixedLength(value)
-        case None if version == HttpVersion.Http11 => Chunked
-        case None                                  => CloseDelimited
-      }
+      if (size != UnknownLength) FixedLength(size)
+      else if (version == HttpVersion.Http11) Chunked
+      else CloseDelimited
     }
   }
 
