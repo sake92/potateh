@@ -1,11 +1,17 @@
 package ba.sake.potateh
 
 import java.io.OutputStream
+import java.util.concurrent.TimeUnit
 
 import ba.sake.potateh.internal.ResponseHeadWriter
 import microbench.*
 
 /** The response-head work Exchange does per response: validate, serialize, write to the connection buffer. */
+@BenchmarkMode(Array(Mode.AverageTime))
+@OutputTimeUnit(TimeUnit.NANOSECONDS)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
+@Fork(1)
 @State(Scope.Thread)
 class ResponseHeadPrepareBenchmark {
   @Param(Array("arena_text", "typical_json", "many_headers"))

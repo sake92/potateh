@@ -3,11 +3,17 @@ package ba.sake.potateh
 import java.io.InputStream
 import java.net.{InetAddress, InetSocketAddress}
 import java.nio.charset.StandardCharsets.US_ASCII
+import java.util.concurrent.TimeUnit
 
 import ba.sake.potateh.internal.{ConnectionInput, ReadTimeout, RequestHeadParser}
 import microbench.*
 
 /** Request-head parsing as the server does it: through ConnectionInput, with pipelined heads back to back. */
+@BenchmarkMode(Array(Mode.AverageTime))
+@OutputTimeUnit(TimeUnit.NANOSECONDS)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
+@Fork(1)
 @State(Scope.Thread)
 class RequestHeadParseBenchmark {
   // arena: the minimal pipelined request; browser: a realistic 8-header GET

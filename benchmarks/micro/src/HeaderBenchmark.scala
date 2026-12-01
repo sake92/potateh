@@ -1,8 +1,15 @@
 package ba.sake.potateh
 
+import java.util.concurrent.TimeUnit
+
 import ba.sake.potateh.internal.HttpSyntax
 import microbench.*
 
+@BenchmarkMode(Array(Mode.AverageTime))
+@OutputTimeUnit(TimeUnit.NANOSECONDS)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
+@Fork(1)
 @State(Scope.Thread)
 class HeaderBenchmark {
   @Param(Array("missing", "single", "repeated"))

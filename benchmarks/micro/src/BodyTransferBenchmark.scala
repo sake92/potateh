@@ -1,11 +1,18 @@
 package ba.sake.potateh
 
+import java.util.concurrent.TimeUnit
+
 import ba.sake.potateh.internal.{ConnectionInput, FixedLengthInputStream, ReadTimeout}
 import microbench.*
 
 /** A Content-Length request body streamed to an output with `transferTo`, as an echo handler does. The body comes
   * through ConnectionInput's 8 KiB buffer, as on a real connection; the source and sink are in memory.
   */
+@BenchmarkMode(Array(Mode.AverageTime))
+@OutputTimeUnit(TimeUnit.NANOSECONDS)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
+@Fork(1)
 @State(Scope.Thread)
 class BodyTransferBenchmark {
   @Param(Array("2", "16384", "1048576"))

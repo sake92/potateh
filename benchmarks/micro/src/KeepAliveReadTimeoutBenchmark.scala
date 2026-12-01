@@ -2,6 +2,7 @@ package ba.sake.potateh
 
 import java.net.{InetAddress, ServerSocket, Socket}
 import java.nio.charset.StandardCharsets.US_ASCII
+import java.util.concurrent.TimeUnit
 
 import ba.sake.potateh.internal.{ConnectionInput, ReadTimeout, RequestHeadParser}
 import microbench.*
@@ -10,6 +11,11 @@ import microbench.*
   * head parse and, for POST, the body read timeout and body read. The timeouts go to a real loopback socket, so
   * `setSoTimeout` and its socket lock are measured; request bytes come from memory.
   */
+@BenchmarkMode(Array(Mode.AverageTime))
+@OutputTimeUnit(TimeUnit.NANOSECONDS)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
+@Fork(1)
 @State(Scope.Thread)
 class KeepAliveReadTimeoutBenchmark {
   // get: no body; post: a small body that arrives with the head, as in HttpArena's baseline
