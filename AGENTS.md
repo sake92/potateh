@@ -15,6 +15,10 @@
 | Compile JVM and Native | `deder exec -t compile` |
 | Test JVM and Native | `deder exec -t test` |
 
+## Release
+
+`./scripts/release.sh <x.y.z>` tags a plain `x.y.z` version; the tag push triggers the publish workflow.
+
 ## References
 
 - Setup and public API: `README.md`.
