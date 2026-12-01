@@ -4,22 +4,24 @@ on:
     branches: main
   pull_request:
   workflow_call:
-    outputs:
-      version:
-        value: ${{ jobs.test.outputs.version }}
-      snapshot:
-        value: ${{ jobs.test.outputs.snapshot }}
 
 permissions:
   contents: read
+
+# Newer pushes cancel older runs, so the published snapshot is always the newest main commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Git-derived versions are always -SNAPSHOT here, even if a tag is pushed mid-run.
+  # Also selects the Sonatype snapshot repository in deder.pkl.
+  DEDER_VERSION_SNAPSHOT: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      snapshot: ${{ steps.version.outputs.snapshot }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,26 +35,6 @@ jobs:
       - name: Install Deder
         run: brew install sake92/tap/deder
       - run: deder exec -t runMvnApp fmtCheck
-      - name: Check versions
-        id: version
-        shell: bash
-        run: |
-          versions=$(deder exec -t version)
-          echo "$versions"
-          version=$(sed -nE 's/^[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+(-SNAPSHOT)?)$/\1/p' <<< "$versions" | sort -u)
-          if [[ -z "$version" || "$version" == *$'\n'* ]]; then
-            echo "Expected one version across all modules"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$version" == *-SNAPSHOT ]]; then
-            echo "snapshot=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "snapshot=false" >> "$GITHUB_OUTPUT"
-          fi
-          echo "POTATEH_VERSION=$version" >> "$GITHUB_ENV"
-          # Restart Deder so subsequent steps inherit the locked version.
-          deder shutdown
       - run: sudo apt-get update && sudo apt-get install -y clang libunwind-dev libgc-dev
       - run: deder exec -t compile
       - run: deder exec -t test
@@ -60,13 +42,11 @@ jobs:
       - run: .deder/out/fixture-native/nativeLink/fixture-native --smoke
 
   publish-snapshots:
-    if: github.repository == 'sake92/potateh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.outputs.snapshot == 'true'
+    if: github.repository == 'sake92/potateh' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DEDER_PUBLISH_SNAPSHOT: ${{ needs.test.outputs.snapshot }}
-      POTATEH_VERSION: ${{ needs.test.outputs.version }}
       DEDER_SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
       DEDER_SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
     steps:
