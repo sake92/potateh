@@ -2,23 +2,38 @@
 
 A blocking HTTP/1 server for Scala 3, built for Scala Native and JVM.
 
-Supply a `Request => Response` handler; potateh handles HTTP/1.0 and HTTP/1.1
-parsing, body framing and connection management.
+## Highlights
 
-- Simple `Request => Response` API with immutable headers and configuration.
-- Streaming request and response bodies, including chunked encoding and trailers.
-- Bounded connections, configurable size limits and I/O timeouts.
-- Persistent connections, ordered pipelining and graceful shutdown.
+- **Simple**: supply a `Request => Response` handler; potateh handles HTTP/1.0 and HTTP/1.1
+  parsing, body framing and connection management.
+- **Cross-platform**: one API on the JVM and Scala Native.
+- **Streaming**: request and response bodies stream, including chunked encoding and trailers.
+- **Robust**: bounded connections, configurable size limits and I/O timeouts.
+- **Persistent connections**: keep-alive, ordered pipelining and graceful shutdown.
+- **Pluggable execution**: platform threads by default, or bring your own executor, such as JVM virtual threads.
+- **TLS on the JVM**: supply an `SSLContext`-backed server socket factory.
+- **Fast**: on the JVM a minimal request head parses in ~0.25 µs and a response head is written
+  in ~60 ns ([benchmarks](#benchmarks)).
 
 Routing, authentication, HTTP/2 and WebSockets belong outside this core.
 
-## Installation
-
-For Scala Native or JVM with sbt 2, add the dependency in `build.sbt`:
+## Install
 
 ```scala
-libraryDependencies += "ba.sake" %% "potateh" % "0.6.0"
+// Mill
+mvn"ba.sake::potateh::0.7.0"
+// sbt
+"ba.sake" %%% "potateh" % "0.7.0"
+// Scala CLI
+//> using dep ba.sake::potateh::0.7.0
 ```
+
+## Benchmarks
+
+- [Microbenchmarks](benchmarks/micro/README.md): request and response head handling, headers and
+  body transfer, on the JVM and Scala Native, with reference results.
+- [HTTP benchmark](benchmarks/http/README.md): end-to-end throughput with `wrk` or `gcannon`, for
+  comparing revisions and executors.
 
 ## Start a server
 
@@ -148,5 +163,4 @@ deder exec -t test
 
 See [architecture](ARCHITECTURE.md) for execution and lifecycle details,
 [conformance checks](conformance/README.md) for external checks and platform
-limitations, [HTTP](benchmarks/http/README.md) and [micro](benchmarks/micro/README.md)
-benchmarks, and [planned improvements](TODO.md).
+limitations, and [planned improvements](TODO.md).
