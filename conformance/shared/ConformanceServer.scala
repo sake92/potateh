@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.concurrent.duration.*
 
 import ba.sake.potateh.*
+import ba.sake.potateh.websocket.{WebSocket, WebSocketConfig}
 
 /** Application fixture only; policy and environment access do not enter the library.
   */
@@ -18,14 +19,18 @@ object ConformanceServer {
   def main(args: Array[String]): Unit = {
     val profile = sys.env.getOrElse("HTTP_CONFORMANCE_PROFILE", "h1spec")
     require(
-      Set("h1spec", "http11probe", "slowclients", "slowhttptest", "sustained", "fuzz", "nmap", "proxy").contains(
-        profile
-      )
+      Set("h1spec", "http11probe", "slowclients", "slowhttptest", "sustained", "fuzz", "nmap", "proxy", "autobahn")
+        .contains(
+          profile
+        )
     )
     val sustained = profile == "sustained"
     val slow = profile == "slowclients" || profile == "slowhttptest" || sustained || profile == "nmap"
     val fuzz = profile == "fuzz"
     val proxy = profile == "proxy"
+    val autobahn = profile == "autobahn"
+    // Autobahn sends messages of up to 16 MiB.
+    val webSockets = WebSocketConfig.Default.withMaxMessageBytes(16 * 1024 * 1024)
     def hex(bytes: Array[Byte]): String = bytes.map(b => f"${b & 0xff}%02x").mkString
     val capacity = sys.env.getOrElse("HTTP_CONFORMANCE_CAPACITY", "roomy")
     require(Set("roomy", "limited").contains(capacity))
@@ -102,6 +107,8 @@ object ConformanceServer {
             System.out.flush()
           } finally active.decrementAndGet()
         })
+      } else if (autobahn) {
+        WebSocket.upgrade(request, webSockets)(webSocket => webSocket.foreach(webSocket.send))
       } else {
         active.incrementAndGet()
         try {
@@ -178,7 +185,7 @@ object ConformanceServer {
           )
           println("SMOKE PASSED")
         } finally socket.close()
-      } else if (slow || fuzz || proxy) {
+      } else if (slow || fuzz || proxy || autobahn) {
         val stop = Paths.get(sys.env("HTTP_CONFORMANCE_STOP_FILE"))
         while (!Files.exists(stop)) {
           if (slow) {

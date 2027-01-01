@@ -64,7 +64,7 @@ private[potateh] final class BlockingServer(
 
   private enum State { case Running, Stopping, Stopped }
 
-  private enum ConnectionPhase { case Queued, Idle, Active, Closed }
+  private enum ConnectionPhase { case Queued, Idle, Active, Upgraded, Closed }
 
   private val flushScheduler = new FlushScheduler
 
@@ -179,7 +179,7 @@ private[potateh] final class BlockingServer(
           connection.phase = ConnectionPhase.Closed
           closeQuietly(connection.socket)
           if (phase == ConnectionPhase.Queued) removeConnection(connection)
-        }
+        } else if (phase == ConnectionPhase.Upgraded) endUpgradedInput(connection)
       }
       lifecycleChanged.signalAll()
       (
@@ -191,7 +191,7 @@ private[potateh] final class BlockingServer(
       ownedExecutor.foreach(_.shutdown())
       withLifecycle {
         while (
-          anyConnection(c => c.phase == ConnectionPhase.Active && c.owner != self) &&
+          anyConnection(c => inExchange(c.phase) && c.owner != self) &&
           deadline - System.nanoTime() > 0
         ) {
           try lifecycleChanged.awaitNanos(deadline - System.nanoTime())
@@ -352,7 +352,7 @@ private[potateh] final class BlockingServer(
               }
               try {
                 output.arm()
-                reuse = new Exchange(
+                val exchange = new Exchange(
                   socket,
                   readTimeout,
                   responseHead,
@@ -364,7 +364,9 @@ private[potateh] final class BlockingServer(
                   config,
                   handle,
                   deferReusableFlush = true
-                ).run()
+                )
+                reuse = exchange.run()
+                exchange.acceptedUpgrade.foreach(serveUpgraded(connection, _, readTimeout, input, output))
               } finally {
                 if (!running) {
                   try output.flushIfPending()
@@ -389,6 +391,48 @@ private[potateh] final class BlockingServer(
       closeQuietly(socket)
       output.stopTimer()
     }
+  }
+
+  private def inExchange(phase: ConnectionPhase): Boolean = {
+    phase == ConnectionPhase.Active || phase == ConnectionPhase.Upgraded
+  }
+
+  /** Runs the application's protocol handler on the connection worker. The caller closes the socket afterwards. */
+  private def serveUpgraded(
+      connection: Connection,
+      upgrade: Response.Upgrade,
+      readTimeout: ReadTimeout,
+      input: ConnectionInput,
+      output: ConnectionOutput
+  ): Unit = {
+    val transport = new UpgradedTransport(input, output)
+    readTimeout.set(0)
+    connection.phase = ConnectionPhase.Upgraded
+    // stop() may have missed the phase change; both sides write their own state before reading the other's.
+    if (!running) endUpgradedInput(connection)
+    try {
+      upgrade.handle(
+        new UpgradedConnection(
+          transport.input,
+          transport.output,
+          readTimeout.set,
+          () => output.arm(),
+          () => !running,
+          () => Io.abort(connection.socket)
+        )
+      )
+    } catch {
+      case NonFatal(error) if transport.isFailure(error) => ()
+      case NonFatal(error)                               => Io.bestEffort(config.onError(error))
+    }
+  }
+
+  /** Wakes a handler blocked on input with an end of stream, leaving output open for its closing message. Sockets that
+    * cannot be closed in one direction are closed entirely.
+    */
+  private def endUpgradedInput(connection: Connection): Unit = {
+    try connection.socket.shutdownInput()
+    catch { case _: IOException | _: UnsupportedOperationException => closeQuietly(connection.socket) }
   }
 
   private def reject(

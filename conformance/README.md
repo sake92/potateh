@@ -246,6 +246,41 @@ timing comparison is a timeout-extension heuristic, not an exhaustion test.
 Read it alongside the sustained mixed-traffic results above; neither a negative
 nor a positive heuristic verdict establishes a full denial-of-service outcome.
 
+# Run the Autobahn WebSocket suite
+
+[Autobahn|Testsuite](https://github.com/crossbario/autobahn-testsuite) checks the
+`potateh.websocket` package. It needs Docker. Start the echo fixture in one terminal:
+
+```sh
+mkdir -p conformance/out/autobahn
+HTTP_CONFORMANCE_PROFILE=autobahn \
+HTTP_CONFORMANCE_STOP_FILE="$PWD/conformance/out/autobahn/stop" \
+  .deder/out/fixture-native/nativeLink/fixture-native
+```
+
+In another terminal, replace `PORT` with the printed `LISTENING` port. On macOS use
+your VM's address for the host, such as `host.docker.internal`, instead of host networking:
+
+```sh
+cat > conformance/out/autobahn/spec.json <<'JSON'
+{"outdir": "/work/reports", "cases": ["*"], "exclude-cases": [], "exclude-agent-cases": {},
+ "servers": [{"agent": "native", "url": "ws://127.0.0.1:PORT"}]}
+JSON
+docker run --rm --network host -v "$PWD/conformance/out/autobahn:/work" \
+  crossbario/autobahn-testsuite@sha256:519915fb568b04c9383f70a1c405ae3ff44ab9e35835b085239c258b6fac3074 \
+  wstest -m fuzzingclient -s /work/spec.json
+touch conformance/out/autobahn/stop
+```
+
+Open `conformance/out/autobahn/reports/index.html`. For JVM, start
+`java -jar .deder/out/fixture-jvm/assembly/out.jar` instead. Sections 12 and 13
+test compression, which is not supported, and report `UNIMPLEMENTED`.
+
+Results on 2027-01-01 (macOS arm64, Java 21, Scala Native 0.5.13 release-fast), the
+same for JVM and Native: 517 cases, no failures. 294 pass, 216 compression cases are
+unimplemented, 3 are informational, and 4 (6.4.x) are non-strict because invalid UTF-8
+is reported at the end of a message instead of at the first bad byte.
+
 # Interpret results
 
 h1spec uses one socket read and a 500 ms timeout per case. Valid fragmented

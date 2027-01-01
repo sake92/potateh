@@ -1,6 +1,7 @@
 package ba.sake.potateh.internal
 
 import java.io.IOException
+import java.net.Socket
 
 import scala.util.control.NonFatal
 
@@ -18,6 +19,14 @@ private[potateh] object Io {
   def closeQuietly(resource: AutoCloseable): Unit = {
     try resource.close()
     catch { case _: IOException => () }
+  }
+
+  /** Closes `socket` at once, even while other threads are blocked on it, and discards its unsent output. */
+  def abort(socket: Socket): Unit = {
+    // Without this, closing a TLS socket waits for a blocked write to finish before it sends its own goodbye.
+    try socket.setSoLinger(true, 0)
+    catch { case _: IOException => () }
+    closeQuietly(socket)
   }
 
   /** Runs `operation` whose nonfatal failure must not affect the caller, such as a best-effort error response or an

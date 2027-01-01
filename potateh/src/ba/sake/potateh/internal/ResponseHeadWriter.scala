@@ -91,24 +91,7 @@ private[potateh] object ResponseHeadWriter {
     head.appendBytes(statusLines(status - 100))
     // One pass checks engine-managed names, validates every field, and serializes. A failure here has written only to
     // the buffer, so it fails the response before commitment; Headers.unchecked relies on this.
-    var hasDate = false
-    val fields = response.headers.fields
-    var index = 0
-    while (index < fields.length) {
-      val field = fields(index)
-      val name = field.name
-      require(
-        !isEngineManagedHeader(name) ||
-          (upgrade && name.length == 7 && HttpSyntax.equalsIgnoreCaseAscii(name, "Upgrade")),
-        "Engine owns framing and connection headers"
-      )
-      if (!hasDate && name.length == 4 && HttpSyntax.equalsIgnoreCaseAscii(name, "Date")) hasDate = true
-      head.appendFieldName(name)
-      head.appendAscii(": ")
-      head.appendFieldValue(field.value)
-      head.appendAscii("\r\n")
-      index += 1
-    }
+    val hasDate = appendFields(response.headers, upgrade, head)
     if (upgrade) validateUpgrade(response.headers)
     if (!hasDate) {
       head.appendBytes(currentDateLine())
@@ -135,6 +118,41 @@ private[potateh] object ResponseHeadWriter {
     }
     head.appendAscii("\r\n")
     Plan(framing, closes)
+  }
+
+  /** Validates and serializes application fields; returns whether they include a `Date`. */
+  private def appendFields(headers: Headers, allowUpgrade: Boolean, head: HeadBuffer): Boolean = {
+    var hasDate = false
+    val fields = headers.fields
+    var index = 0
+    while (index < fields.length) {
+      val field = fields(index)
+      val name = field.name
+      require(
+        !isEngineManagedHeader(name) ||
+          (allowUpgrade && name.length == 7 && HttpSyntax.equalsIgnoreCaseAscii(name, "Upgrade")),
+        "Engine owns framing and connection headers"
+      )
+      if (!hasDate && name.length == 4 && HttpSyntax.equalsIgnoreCaseAscii(name, "Date")) hasDate = true
+      head.appendFieldName(name)
+      head.appendAscii(": ")
+      head.appendFieldValue(field.value)
+      head.appendAscii("\r\n")
+      index += 1
+    }
+    hasDate
+  }
+
+  /** Serializes the head that switches the connection to `protocol`. */
+  def prepareUpgradeInto(protocol: String, headers: Headers, head: HeadBuffer): Unit = {
+    head.reset()
+    head.appendAscii(HttpVersion.Http11.wire)
+    head.appendBytes(statusLines(HttpStatus.SwitchingProtocols - 100))
+    val hasDate = appendFields(headers, allowUpgrade = false, head)
+    if (!hasDate) head.appendBytes(currentDateLine())
+    head.appendAscii("Connection: Upgrade\r\nUpgrade: ")
+    head.appendFieldValue(protocol)
+    head.appendAscii("\r\n\r\n")
   }
 
   private def validateStatus(method: String, status: Int): Unit = {

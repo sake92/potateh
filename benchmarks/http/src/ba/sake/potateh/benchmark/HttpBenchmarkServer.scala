@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.{ExecutorService, Executors, TimeUnit}
 
 import ba.sake.potateh.*
+import ba.sake.potateh.websocket.WebSocket
 
 object HttpBenchmarkServer {
 
@@ -42,7 +43,10 @@ object HttpBenchmarkServer {
       body = ResponseBody.bytes("ok".getBytes(US_ASCII))
     )
     val server = try {
-      Server.start(config.withExecutor(executor))(_ => ok)
+      Server.start(config.withExecutor(executor)) { request =>
+        if (request.target == "/ws") WebSocket.upgrade(request)(webSocket => webSocket.foreach(webSocket.send))
+        else ok
+      }
     } catch {
       case error: Throwable =>
         executor.shutdownNow()
