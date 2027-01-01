@@ -184,6 +184,9 @@ message and returns `None` once the WebSocket is closed; `ws.foreach` loops over
 it. Any thread may call `ws.send` and `ws.close`. Returning from the handler
 closes the WebSocket.
 
+`ws.close` waits for a send in progress, which is stuck when the client does not
+read. `ws.abort` drops the connection at once, from any thread.
+
 Pings are answered and closes confirmed while the handler is receiving. Each
 WebSocket keeps its worker and its `maxConnections` slot, so raise that limit
 and consider a virtual-thread executor for many connections.

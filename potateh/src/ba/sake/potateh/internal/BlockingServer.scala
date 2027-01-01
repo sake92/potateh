@@ -417,7 +417,8 @@ private[potateh] final class BlockingServer(
           transport.output,
           readTimeout.set,
           () => output.arm(),
-          () => !running
+          () => !running,
+          () => Io.abort(connection.socket)
         )
       )
     } catch {

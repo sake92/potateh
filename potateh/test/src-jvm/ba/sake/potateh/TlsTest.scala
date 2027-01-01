@@ -5,6 +5,7 @@ import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.KeyStore
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 import javax.net.ssl.{KeyManagerFactory, SSLContext, TrustManagerFactory}
@@ -107,6 +108,42 @@ P5XNKnNtgTzUwVN+C+ZBXeW7mw/oO/zLHxhDWL0p1p/wJEHoSz09sbdpxWkwl+SKmC+GS7aGjQ3iyCnc
         server.stop()
         assert(returned.await(0, TimeUnit.SECONDS))
         assert(System.nanoTime() - start < 3_000_000_000L)
+      } finally socket.close()
+    } finally server.stop()
+  }
+
+  test("abort does not wait for a TLS write that is stuck on a client that does not read") {
+    val aborted = new CountDownLatch(1)
+    val returned = new CountDownLatch(1)
+    val server = Server.start(config.withOnError(_ => ())) { _ =>
+      Response.upgrade("echo") { connection =>
+        val written = new AtomicInteger
+        val watcher = new Thread(() => {
+          var previous = -1
+          while (written.get() != previous) {
+            previous = written.get()
+            Thread.sleep(300)
+          }
+          connection.abort()
+          aborted.countDown()
+        })
+        watcher.start()
+        try {
+          while (true) {
+            connection.output.write(new Array[Byte](100000))
+            written.incrementAndGet()
+          }
+        } finally returned.countDown()
+      }
+    }
+    try {
+      val socket = context.getSocketFactory().createSocket("127.0.0.1", server.address.getPort())
+      try {
+        socket
+          .getOutputStream()
+          .write("GET / HTTP/1.1\r\nHost: localhost\r\nConnection: upgrade\r\nUpgrade: echo\r\n\r\n".getBytes(UTF_8))
+        assert(aborted.await(5, TimeUnit.SECONDS), "abort is blocked")
+        assert(returned.await(5, TimeUnit.SECONDS), "the write is blocked")
       } finally socket.close()
     } finally server.stop()
   }

@@ -40,6 +40,7 @@ final class WebSocket private (
   private val sending = new ReentrantLock
   private val frameHead = new Array[Byte](MaxFrameHeadBytes)
   @volatile private var closeSent = false
+  @volatile private var aborted = false
   @volatile private var received: Option[CloseStatus] = None
 
   /** The code and reason of the client's close: 1005 if it sent none, 1006 if the connection ended without a close.
@@ -50,6 +51,7 @@ final class WebSocket private (
   /** Waits for the next message; None once the WebSocket is closed, by either side or by a broken connection. */
   def receive(): Option[WebSocketMessage] = {
     requireWorker()
+    if (aborted) end()
     if (ended || closeSent) None else nextMessage()
   }
 
@@ -76,12 +78,23 @@ final class WebSocket private (
 
   /** Starts closing, unless the WebSocket is closed already. `code` must be 1000 to 1003, 1007 to 1014, or 3000 to
     * 4999, and `reason` at most 123 bytes of UTF-8. Nothing can be sent or received afterwards.
+    *
+    * It waits for a send in progress, which may be stuck if the client does not read; see [[abort]].
     */
   def close(code: Int = CloseCode.Normal, reason: String = ""): Unit = {
     require(CloseCode.isSendable(code), s"Invalid close code $code")
     val text = reason.getBytes(UTF_8)
     require(text.length <= MaxControlBytes - 2, "The close reason exceeds 123 bytes")
     sendClose(closePayload(code, text))
+  }
+
+  /** Drops the connection at once, without a closing handshake. Unlike [[close]] it never waits, so it can get rid of a
+    * client that does not read: a blocked `send` fails with [[WebSocketClosedException]] and `receive` returns None.
+    */
+  def abort(): Unit = {
+    aborted = true
+    closeSent = true
+    connection.abort()
   }
 
   // Receiving

@@ -16,7 +16,8 @@ final class UpgradedConnection private[potateh] (
     val output: OutputStream,
     applyReadTimeout: Int => Unit,
     armFlush: () => Unit,
-    serverStopping: () => Boolean
+    serverStopping: () => Boolean,
+    dropSocket: () => Unit
 ) {
 
   /** Limits each blocking read of `input`, which then fails with a `SocketTimeoutException` and can be retried. Zero,
@@ -38,5 +39,10 @@ final class UpgradedConnection private[potateh] (
     * and return within the shutdown grace.
     */
   def isStopping: Boolean = serverStopping()
+
+  /** Drops the connection at once, discarding unsent output. Any thread may call it, also while others are blocked on
+    * the streams: their reads and writes then fail.
+    */
+  def abort(): Unit = dropSocket()
 
 }

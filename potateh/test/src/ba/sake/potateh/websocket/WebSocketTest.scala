@@ -3,7 +3,7 @@ package ba.sake.potateh.websocket
 import java.io.{ByteArrayOutputStream, DataInputStream}
 import java.net.{InetSocketAddress, Socket}
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 import scala.concurrent.duration.*
@@ -141,6 +141,15 @@ class WebSocketTest extends munit.FunSuite {
   }
 
   private def echo(webSocket: WebSocket): Unit = webSocket.foreach(webSocket.send)
+
+  /** Returns once `progress` has not moved for a while: the sender is blocked. */
+  private def awaitStuck(progress: AtomicInteger): Unit = {
+    var previous = -1
+    while (progress.get() != previous) {
+      previous = progress.get()
+      Thread.sleep(300)
+    }
+  }
 
   private def await(latch: CountDownLatch): Unit = assert(latch.await(5, TimeUnit.SECONDS))
 
@@ -430,6 +439,60 @@ class WebSocketTest extends munit.FunSuite {
           next(id) += 1
         }
       }
+    }
+  }
+
+  test("another thread can abort a send that is stuck on a client that does not read") {
+    val sent = new AtomicInteger
+    val sendFailure = new AtomicReference[Throwable](null)
+    val status = new AtomicReference[Option[WebSocket.CloseStatus]](None)
+    val errors = new AtomicReference[Throwable](null)
+    val finished = new CountDownLatch(1)
+    withServer(server = config.withOnError(errors.set)) { webSocket =>
+      val watcher = new Thread(() => {
+        awaitStuck(sent)
+        webSocket.abort()
+      })
+      watcher.start()
+      val message = new Array[Byte](100000)
+      try {
+        while (true) {
+          webSocket.send(message)
+          sent.incrementAndGet()
+        }
+      } catch { case error: WebSocketClosedException => sendFailure.set(error) }
+      assertEquals(webSocket.receive().isEmpty, true)
+      status.set(webSocket.closeStatus)
+      finished.countDown()
+    } { server =>
+      connected(server)(_ => await(finished))
+      assert(sendFailure.get() != null)
+      assertEquals(status.get(), Some((code = 1006, reason = "")))
+      assertEquals(errors.get(), null)
+    }
+  }
+
+  test("abort ends a blocked receive, and nothing can be sent afterwards") {
+    val outcome = new AtomicReference[(received: Option[WebSocketMessage], status: Option[WebSocket.CloseStatus])](null)
+    val finished = new CountDownLatch(1)
+    withServer() { webSocket =>
+      val aborter = new Thread(() => {
+        Thread.sleep(200)
+        webSocket.abort()
+        webSocket.abort()
+      })
+      aborter.start()
+      outcome.set((received = webSocket.receive(), status = webSocket.closeStatus))
+      intercept[WebSocketClosedException](webSocket.send("late"))
+      webSocket.close()
+      finished.countDown()
+    } { server =>
+      connected(server) { client =>
+        await(finished)
+        client.assertClosed()
+      }
+      assertEquals(outcome.get().received, None)
+      assertEquals(outcome.get().status, Some((code = 1006, reason = "")))
     }
   }
 
