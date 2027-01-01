@@ -48,6 +48,8 @@ SERVER_BIN=.deder/out/http-benchmark-native/nativeLink/http-benchmark-native \
   benchmarks/http/run.sh
 ```
 
+The server echoes WebSocket messages on `/ws`.
+
 `wrk` measures one outstanding request per connection. Use `gcannon` when
 evaluating pipelined throughput:
 

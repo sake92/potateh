@@ -71,6 +71,25 @@ writer's head. Other responses with an incomplete body signal closure in their
 head. Unread bodies are not drained; terminal framing failures also prevent
 reuse.
 
+## Protocol upgrades
+
+`Response.upgrade` ends HTTP on a connection. The exchange checks that the
+request offers the protocol and that its body is fully read, sends the 101 and
+completes. The handler then runs on the same worker with the connection's
+buffered input, so bytes sent right after the head are kept. The connection
+keeps its admission slot, and the server closes the socket afterwards.
+
+On shutdown the server ends the input of upgraded connections and leaves their
+output open, so a handler blocked on input wakes up and can send a closing
+message within the grace. TLS sockets that cannot be half-closed are closed.
+
+WebSockets live in the `potateh.websocket` package, which uses only this public
+API; the HTTP core does not depend on it. It buffers its own input; while more frames are buffered, replies
+share a socket write, and a blocking read or a one-millisecond timer flushes
+them. Received messages grow with the bytes that arrive rather than with the
+announced length. The package has its own SHA-1 for the handshake, because Scala
+Native's `MessageDigest` would make applications link OpenSSL.
+
 ## Errors
 
 Application and cleanup exceptions caught during an exchange are reported through

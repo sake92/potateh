@@ -1625,4 +1625,185 @@ class ServerTest extends munit.FunSuite {
       } finally release.countDown()
     }
   }
+
+  private val upgradeFields = "Connection: upgrade\r\nUpgrade: echo\r\n"
+
+  private def echoOnce(connection: UpgradedConnection): Unit = {
+    connection.output.write(connection.input.read())
+    connection.output.flush()
+  }
+
+  test("an upgrade hands over the connection with bytes sent after the head and closes it afterwards") {
+    val completed = new AtomicInteger
+    val completedAtUpgrade = new AtomicInteger
+    withServer() { request =>
+      request.onResponseComplete(completed.incrementAndGet())
+      Response.upgrade("echo", Headers("X-App" -> "yes")) { connection =>
+        completedAtUpgrade.set(completed.get())
+        echoOnce(connection)
+        echoOnce(connection)
+      }
+    } { server =>
+      withSocket(server) { socket =>
+        send(socket, get(fields = upgradeFields) + "a")
+        val head = receive(socket)
+        assertEquals(head.status, 101)
+        assertEquals(head.headers.first("Upgrade"), Some("echo"))
+        assertEquals(head.headers.first("Connection"), Some("Upgrade"))
+        assertEquals(head.headers.first("X-App"), Some("yes"))
+        assertEquals(head.headers.first("Content-Length"), None)
+        assertEquals(socket.getInputStream.read(), 'a'.toInt)
+        send(socket, "b")
+        assertEquals(socket.getInputStream.read(), 'b'.toInt)
+        closed(socket)
+      }
+      assertEquals(completedAtUpgrade.get(), 1)
+    }
+  }
+
+  test("invalid upgrades fail with a 500 and never run the handler") {
+    val errors = new AtomicInteger
+    val upgraded = new AtomicInteger
+    def accept(protocol: String) = Response.upgrade(protocol)(_ => upgraded.incrementAndGet())
+    withServer(config.withOnError(_ => errors.incrementAndGet())) { request =>
+      request.target match {
+        case "/other"  => accept("other")
+        case "/status" => accept("echo").withStatus(200)
+        case "/body"   => accept("echo").withBody(ResponseBody.bytes(Array[Byte](1)))
+        case "/bare"   => Response(101)
+        case "/header" => accept("echo").withHeaders(Headers("Connection" -> "close"))
+        case _         => accept("echo")
+      }
+    } { server =>
+      val post = s"POST / HTTP/1.1\r\nHost: localhost\r\n${upgradeFields}Content-Length: 3\r\n\r\nabc"
+      val requests = List(
+        get("/other", fields = upgradeFields),
+        get("/status", fields = upgradeFields),
+        get("/body", fields = upgradeFields),
+        get("/bare", fields = upgradeFields),
+        get("/header", fields = upgradeFields),
+        get(),
+        get(fields = "Upgrade: echo\r\n"),
+        get(version = "HTTP/1.0", fields = upgradeFields),
+        post
+      )
+      for (wire <- requests) {
+        withSocket(server) { socket =>
+          send(socket, wire)
+          assertEquals(receive(socket).status, 500, wire)
+          closed(socket)
+        }
+      }
+      assertEquals(errors.get(), requests.size)
+      assertEquals(upgraded.get(), 0)
+    }
+  }
+
+  test("an upgraded connection outlives HTTP timeouts, honors its own and keeps its admission slot") {
+    val timedOut = new CountDownLatch(1)
+    withServer(config.withMaxConnections(1)) { _ =>
+      Response.upgrade("echo") { connection =>
+        echoOnce(connection)
+        connection.setReadTimeout(50.millis)
+        try connection.input.read()
+        catch { case _: SocketTimeoutException => timedOut.countDown() }
+        connection.setReadTimeout(Duration.Zero)
+        echoOnce(connection)
+      }
+    } { server =>
+      withSocket(server) { socket =>
+        send(socket, get(fields = upgradeFields))
+        assertEquals(receive(socket).status, 101)
+        Thread.sleep(800)
+        admissionRejected(server)
+        send(socket, "a")
+        assertEquals(socket.getInputStream.read(), 'a'.toInt)
+        await(timedOut)
+        send(socket, "b")
+        assertEquals(socket.getInputStream.read(), 'b'.toInt)
+        closed(socket)
+      }
+      eventually() {
+        withSocket(server) { socket =>
+          send(socket, get(fields = upgradeFields))
+          assertEquals(receive(socket).status, 101)
+        }
+      }
+    }
+  }
+
+  test("flushSoon sends buffered output while the upgraded handler is busy") {
+    val release = new CountDownLatch(1)
+    withServer() { _ =>
+      Response.upgrade("echo") { connection =>
+        connection.output.write('x')
+        connection.flushSoon()
+        await(release)
+      }
+    } { server =>
+      withSocket(server) { socket =>
+        try {
+          send(socket, get(fields = upgradeFields))
+          assertEquals(receive(socket).status, 101)
+          assertEquals(socket.getInputStream.read(), 'x'.toInt)
+        } finally release.countDown()
+      }
+    }
+  }
+
+  test("upgraded handler failures are reported, disconnects are not") {
+    val errors = new AtomicReference[Vector[String]](Vector.empty)
+    val finished = new CountDownLatch(2)
+    val settings = config.withOnError(error => errors.updateAndGet(_ :+ error.getMessage))
+    withServer(settings) { request =>
+      Response.upgrade("echo") { connection =>
+        try {
+          if (request.target == "/fail") throw new IOException("application")
+          // Writes until the disconnect fails them.
+          while (true) {
+            connection.output.write(new Array[Byte](65536))
+            connection.output.flush()
+          }
+        } finally finished.countDown()
+      }
+    } { server =>
+      withSocket(server) { socket =>
+        send(socket, get("/fail", fields = upgradeFields))
+        assertEquals(receive(socket).status, 101)
+        closed(socket)
+      }
+      withSocket(server) { socket =>
+        send(socket, get(fields = upgradeFields))
+        assertEquals(receive(socket).status, 101)
+      }
+      await(finished)
+      server.stop()
+      assertEquals(errors.get(), Vector("application"))
+    }
+  }
+
+  test("stop ends upgraded input at once and lets the handler send its last bytes") {
+    val stopping = new AtomicInteger
+    withServer(config.withTimeouts(config.timeouts.withShutdownGrace(10.seconds))) { _ =>
+      Response.upgrade("echo") { connection =>
+        echoOnce(connection)
+        assertEquals(connection.isStopping, false)
+        if (connection.input.read() == -1 && connection.isStopping) stopping.incrementAndGet()
+        connection.output.write('z')
+        connection.output.flush()
+      }
+    } { server =>
+      withSocket(server) { socket =>
+        send(socket, get(fields = upgradeFields) + "a")
+        assertEquals(receive(socket).status, 101)
+        assertEquals(socket.getInputStream.read(), 'a'.toInt)
+        val start = System.nanoTime()
+        server.stop()
+        assert(System.nanoTime() - start < 5.seconds.toNanos)
+        assertEquals(stopping.get(), 1)
+        assertEquals(socket.getInputStream.read(), 'z'.toInt)
+        closed(socket)
+      }
+    }
+  }
 }

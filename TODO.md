@@ -1,7 +1,5 @@
 # Features
-- [ ] Add protocol upgrade support for a separate WebSocket implementation:
-  preserve buffered input, define stream lifetime/timeouts, and retain connection
-  admission and shutdown ownership.
+- [ ] Consider `permessage-deflate` compression for WebSockets.
 - [ ] Consider optional logging, for example with [scribe](https://index.scala-lang.org/outr/scribe).
 
 # Scala Native

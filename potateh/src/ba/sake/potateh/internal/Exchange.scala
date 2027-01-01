@@ -27,6 +27,7 @@ private[potateh] final class Exchange(
   // Shared with the request. Without a request it has no callbacks, so finishing it does nothing.
   private val completion = new ResponseCompletion
   private var committed = false
+  private var accepted: Option[Response.Upgrade] = None
   private var failure: Option[IOException] = None
   private var transportFailure: Option[IOException] = None
   private var live = true
@@ -141,6 +142,10 @@ private[potateh] final class Exchange(
     }
   }
 
+  /** The upgrade that takes over the connection, once its 101 response is sent. */
+  def acceptedUpgrade: Option[Response.Upgrade] = accepted
+
+  /** Whether the connection can serve another request. */
   def run(): Boolean = {
     try process()
     catch {
@@ -199,6 +204,11 @@ private[potateh] final class Exchange(
     )
     val response = handle(request)
     failure.foreach(throw _)
+    if (response.status == HttpStatus.SwitchingProtocols) {
+      switchProtocols(response, connectionUpgrade = hasOption("upgrade"))
+      break(false)
+    }
+    require(response.upgrade.isEmpty, "An upgrade response must keep status 101")
     // A writer may still consume the body, so an unread body does not announce closure yet: reuse is decided after the
     // writer, and a body it leaves unread closes the connection without a Connection: close. Other bodies cannot read
     // it, so the head announces the closure.
@@ -224,6 +234,24 @@ private[potateh] final class Exchange(
     val keepOpen = persistent && !prepared.closes && complete
     if (!keepOpen || !deferReusableFlush) transport.flush()
     keepOpen
+  }
+
+  private def switchProtocols(response: Response, connectionUpgrade: Boolean): Unit = {
+    val upgrade = response.upgrade.getOrElse(throw new IllegalArgumentException("101 requires Response.upgrade"))
+    val offered = HttpSyntax.listElements(headers.all("Upgrade")).getOrElse(Vector.empty)
+    require(
+      head.version == HttpVersion.Http11 && connectionUpgrade &&
+        offered.exists(HttpSyntax.equalsIgnoreCaseAscii(_, upgrade.protocol)),
+      s"The request does not offer an upgrade to ${upgrade.protocol}"
+    )
+    require(response.body == ResponseBody.Empty, "A 101 response has no body")
+    // Unread body bytes would be taken for the new protocol.
+    require(complete, "The request body must be fully read before an upgrade")
+    ResponseHeadWriter.prepareUpgradeInto(upgrade.protocol, response.headers, responseHead)
+    committed = true
+    responseHead.writeTo(transport)
+    transport.flush()
+    accepted = response.upgrade
   }
 
   /** Sends the 100 Continue a waiting client needs before its body, once, unless the body is already complete. */

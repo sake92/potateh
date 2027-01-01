@@ -5,11 +5,12 @@ import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.KeyStore
 import java.util.Base64
+import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 import javax.net.ssl.{KeyManagerFactory, SSLContext, TrustManagerFactory}
 
 class TlsTest extends munit.FunSuite {
-  test("configured TLS listener serves HTTPS") {
+  private lazy val context: SSLContext = {
     val encoded = """
 MIIKKgIBAzCCCdQGCSqGSIb3DQEHAaCCCcUEggnBMIIJvTCCBbQGCSqGSIb3DQEHAaCCBaUEggWhMIIFnTCCBZkGCyqGSIb3DQEM
 CgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFCoVK/NKv0ospl7uKmOGvmdOfRIqAgInEAIBIDAMBggq
@@ -57,9 +58,14 @@ P5XNKnNtgTzUwVN+C+ZBXeW7mw/oO/zLHxhDWL0p1p/wJEHoSz09sbdpxWkwl+SKmC+GS7aGjQ3iyCnc
     trustManagers.init(keys)
     val context = SSLContext.getInstance("TLS")
     context.init(keyManagers.getKeyManagers(), trustManagers.getTrustManagers(), null)
-    val config = ServerConfig.Default
-      .withBindAddress(new InetSocketAddress("127.0.0.1", 0))
-      .withServerSocketFactory(() => context.getServerSocketFactory().createServerSocket())
+    context
+  }
+
+  private val config = ServerConfig.Default
+    .withBindAddress(new InetSocketAddress("127.0.0.1", 0))
+    .withServerSocketFactory(() => context.getServerSocketFactory().createServerSocket())
+
+  test("configured TLS listener serves HTTPS") {
     val server = Server.start(config)(_ => Response(body = ResponseBody.bytes("secure".getBytes(UTF_8))))
     try {
       val socket = context.getSocketFactory().createSocket("127.0.0.1", server.address.getPort())
@@ -69,6 +75,38 @@ P5XNKnNtgTzUwVN+C+ZBXeW7mw/oO/zLHxhDWL0p1p/wJEHoSz09sbdpxWkwl+SKmC+GS7aGjQ3iyCnc
         val response = new String(socket.getInputStream().readAllBytes(), UTF_8)
         assert(response.startsWith("HTTP/1.1 200"))
         assert(response.endsWith("secure"))
+      } finally socket.close()
+    } finally server.stop()
+  }
+
+  test("stop ends an upgraded TLS connection whose handler waits for input") {
+    val returned = new CountDownLatch(1)
+    val server = Server.start(config) { _ =>
+      Response.upgrade("echo") { connection =>
+        connection.output.write(connection.input.read())
+        connection.output.flush()
+        try connection.input.read()
+        finally returned.countDown()
+      }
+    }
+    try {
+      val socket = context.getSocketFactory().createSocket("127.0.0.1", server.address.getPort())
+      try {
+        socket.setSoTimeout(5000)
+        socket
+          .getOutputStream()
+          .write(
+            "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: upgrade\r\nUpgrade: echo\r\n\r\nx".getBytes(UTF_8)
+          )
+        val input = socket.getInputStream()
+        val head = new StringBuilder
+        while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar)
+        assert(head.startsWith("HTTP/1.1 101"))
+        assertEquals(input.read(), 'x'.toInt)
+        val start = System.nanoTime()
+        server.stop()
+        assert(returned.await(0, TimeUnit.SECONDS))
+        assert(System.nanoTime() - start < 3_000_000_000L)
       } finally socket.close()
     } finally server.stop()
   }

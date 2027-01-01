@@ -119,7 +119,8 @@ object Request {
 final class Response private (
     val status: Int,
     val headers: Headers,
-    val body: ResponseBody
+    val body: ResponseBody,
+    private[potateh] val upgrade: Option[Response.Upgrade]
 ) {
   require(status >= 100 && status < 600, s"status must be between 100 and 599 (was $status)")
 
@@ -143,7 +144,8 @@ final class Response private (
     new Response(
       status,
       headers,
-      body
+      body,
+      upgrade
     )
   }
 
@@ -151,12 +153,24 @@ final class Response private (
 
 object Response {
 
+  private[potateh] final class Upgrade(val protocol: String, val handle: UpgradedConnection => Unit)
+
   def apply(
       status: Int = 200,
       headers: Headers = Headers.empty,
       body: ResponseBody = ResponseBody.Empty
   ): Response = {
-    new Response(status, headers, body)
+    new Response(status, headers, body, None)
+  }
+
+  /** A `101 Switching Protocols` response. Once it is sent the exchange is complete, and `handle` owns the connection
+    * on the same worker until it returns; the server then closes the connection.
+    *
+    * The request must offer `protocol` in its `Upgrade` header over HTTP/1.1, and its body must be fully read. The
+    * server adds the `Upgrade` and `Connection` headers. The connection keeps its `maxConnections` slot.
+    */
+  def upgrade(protocol: String, headers: Headers = Headers.empty)(handle: UpgradedConnection => Unit): Response = {
+    new Response(HttpStatus.SwitchingProtocols, headers, ResponseBody.Empty, Some(new Upgrade(protocol, handle)))
   }
 
 }

@@ -11,10 +11,11 @@ A blocking HTTP/1 server for Scala 3, built for Scala Native and JVM.
 - **Robust**: bounded connections, configurable size limits and I/O timeouts.
 - **Persistent connections**: keep-alive, ordered pipelining and graceful shutdown.
 - **Pluggable execution**: platform threads by default, or bring your own executor, such as JVM virtual threads.
+- **WebSockets**: blocking `receive` and `send` on the JVM and Scala Native ([usage](#websockets)).
 - **TLS on the JVM**: supply an `SSLContext`-backed server socket factory.
 - **Fast**: ~110k RPS with ~0.3 ms p99 latency on an M1 Pro laptop ([benchmarks](#benchmarks)).
 
-Routing, authentication, HTTP/2 and WebSockets belong outside this core.
+Routing, authentication and HTTP/2 belong outside this core.
 
 ## Install
 
@@ -147,13 +148,56 @@ request target, applications routing by authority must use the target URI's
 authority instead of the `Host` header. Applications are responsible for
 status-specific headers, such as `WWW-Authenticate` for a 401 response. A 426
 response must include an `Upgrade` header listing acceptable protocols; the
-server adds the required `Connection` option. Protocol switching is not supported.
+server adds the required `Connection` option.
+
+`Response.upgrade(protocol)(connection => ...)` switches protocols. The handler
+gets the raw streams of the connection, which closes when it returns. HTTP
+timeouts no longer apply; use `connection.setReadTimeout`. When the server
+stops, `connection.input` ends and `connection.isStopping` is true.
 
 For HEAD and 304 responses, the default empty body omits `Content-Length`.
 To supply the corresponding GET or 200 representation's length, use
 `ResponseBody.bytes` or a `ResponseBody.Writer` with a known length. The server
 does not send the body for these responses; the handler must ensure that the
 supplied length matches the representation.
+
+## WebSockets
+
+```scala
+import ba.sake.potateh.*
+import ba.sake.potateh.websocket.*
+
+val server = Server.start() { request =>
+  if (request.rawPath.contains("/ws")) {
+    WebSocket.upgrade(request) { ws =>
+      ws.foreach {
+        case text: WebSocketMessage.Text     => ws.send("You said: " + text.value)
+        case binary: WebSocketMessage.Binary => ws.send(binary.value)
+      }
+    }
+  } else Response(404)
+}
+```
+
+The handler runs on the connection's worker. `ws.receive()` waits for the next
+message and returns `None` once the WebSocket is closed; `ws.foreach` loops over
+it. Any thread may call `ws.send` and `ws.close`. Returning from the handler
+closes the WebSocket.
+
+Pings are answered and closes confirmed while the handler is receiving. Each
+WebSocket keeps its worker and its `maxConnections` slot, so raise that limit
+and consider a virtual-thread executor for many connections.
+
+| `WebSocketConfig` setting | Default |
+| --- | --- |
+| Maximum message | 1 MiB |
+| Ping a silent client, then drop it, after | 30 seconds each |
+| Wait for the client to confirm a close | 5 seconds |
+| Subprotocols | None |
+
+Browsers let any site open a WebSocket with the user's cookies. If you rely on
+cookies, check the `Origin` header before calling `WebSocket.upgrade`.
+Compression (`permessage-deflate`) is not supported.
 
 ## Development
 
