@@ -8,12 +8,8 @@ import java.util.concurrent.{Executors, TimeUnit}
   */
 private[potateh] final class SocketClosers {
 
-  // Grows only while closes are blocked.
-  private val threads = Executors.newCachedThreadPool { task =>
-    val thread = new Thread(task, "potateh-socket-closer")
-    thread.setDaemon(true)
-    thread
-  }
+  // A thread for each close, so a blocked one does not delay the others.
+  private val threads = Executors.newVirtualThreadPerTaskExecutor()
 
   def run(operation: => Unit): Unit = threads.execute(() => operation)
 

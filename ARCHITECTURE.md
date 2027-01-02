@@ -115,7 +115,7 @@ serialization, before commitment, as a 500.
 `Server.stop()` stops admission, closes idle/head-reading connections, allows
 active exchanges the configured shutdown grace, then closes remaining sockets.
 Closing a TLS socket waits for a write in progress, which never finishes if the
-client does not read. So `stop()` closes sockets on helper threads and aborts
+client does not read. So `stop()` closes sockets on virtual threads and aborts
 those still blocked when the grace ends. Write timeouts abort right away.
 Queued tasks are disabled, so delayed execution cannot dispatch a request after
 shutdown. It waits for running connection tasks within the remaining budget,
