@@ -8,6 +8,13 @@
         "sha256": "3088ea2e2477d7074e8c02815137405e101bfc08e146d5a0d49dd440d53f11a4"
       }
     },
+    "package://sake92.github.io/deder-plugins/pkl/mima@0": {
+      "type": "remote",
+      "uri": "projectpackage://sake92.github.io/deder-plugins/pkl/mima@0.10.0",
+      "checksums": {
+        "sha256": "4b933ea993ff5c7c7854a6d58f41831e551bcc5645472ee4d4720e7c9e192315"
+      }
+    },
     "package://sake92.github.io/deder-plugins/pkl/microbench@0": {
       "type": "remote",
       "uri": "projectpackage://sake92.github.io/deder-plugins/pkl/microbench@0.10.0",

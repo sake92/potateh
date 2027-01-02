@@ -14,10 +14,15 @@
 | Formatting | `scalafmt --test` |
 | Compile JVM and Native | `deder exec -t compile` |
 | Test JVM and Native | `deder exec -t test` |
+| Binary compatibility | `deder exec -t mimaReportBinaryIssues` |
+
+If MiMa reports a problem, prefer a compatible change. Add a `ProblemFilter` in `deder.pkl` only for a break the user approved.
 
 ## Release
 
 `./scripts/release.sh <x.y.z>` tags a plain `x.y.z` version; the tag push triggers the publish workflow.
+
+After a release, bump `previousVersion` in `deder.pkl`: it is the MiMa baseline.
 
 ## References
 

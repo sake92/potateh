@@ -1,6 +1,7 @@
 amends "@deder/DederProject.pkl"
 
 import "@microbench/MicrobenchPlugin.pkl" as Microbench
+import "@mima/MimaPlugin.pkl" as MiMa
 
 // SMH runs the same JMH-style benchmarks on the JVM and Native.
 local const microbench = new Microbench.MicrobenchPlugin {
@@ -14,7 +15,26 @@ local const microbench = new Microbench.MicrobenchPlugin {
   }
 }
 
-plugins { microbench }
+// The last release: the baseline for MiMa. Bump after each release.
+local const previousVersion = "0.8.0"
+
+// Binary compatibility of the published modules against the last release:
+// deder exec -t mimaReportBinaryIssues
+local const mima = new MiMa.MimaPlugin {
+  version = "0.10.0"
+  config {
+    defaults {
+      previousVersions { previousVersion }
+      // For an intended break, filter it against the baseline it breaks, e.g.
+      // backwardIssueFilters { ["0.8.0"] { new MiMa.ProblemFilter { problem = "..."; name = "..." } } }
+    }
+  }
+}
+
+plugins {
+  microbench
+  mima
+}
 
 repositories {
   new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
