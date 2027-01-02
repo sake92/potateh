@@ -152,7 +152,8 @@ private[potateh] final class BlockingServer(
   def stop(): Unit = boundary {
     val self = Thread.currentThread()
     var interrupted = Thread.interrupted()
-    val (deadline, fromConnection) = withLifecycle {
+    val closers = new SocketClosers
+    val (deadline, fromConnection, idle, upgraded) = withLifecycle {
       if (state == State.Stopped) {
         if (interrupted) self.interrupt()
         break()
@@ -173,21 +174,33 @@ private[potateh] final class BlockingServer(
       state = State.Stopping
       stopOwner = self
       closeQuietly(listener)
+      val idle = Vector.newBuilder[Connection]
+      val upgraded = Vector.newBuilder[Connection]
       connections.asScala.foreach { connection =>
-        val phase = connection.phase
-        if (phase == ConnectionPhase.Queued || phase == ConnectionPhase.Idle) {
-          connection.phase = ConnectionPhase.Closed
-          closeQuietly(connection.socket)
-          if (phase == ConnectionPhase.Queued) removeConnection(connection)
-        } else if (phase == ConnectionPhase.Upgraded) endUpgradedInput(connection)
+        connection.phase match {
+          case ConnectionPhase.Queued =>
+            connection.phase = ConnectionPhase.Closed
+            closeQuietly(connection.socket)
+            removeConnection(connection)
+          case ConnectionPhase.Idle =>
+            connection.phase = ConnectionPhase.Closed
+            idle += connection
+          case ConnectionPhase.Upgraded => upgraded += connection
+          case _                        => ()
+        }
       }
       lifecycleChanged.signalAll()
       (
         deadline = System.nanoTime() + config.timeouts.shutdownGrace.toNanos,
-        fromConnection = anyConnection(_.owner == self)
+        fromConnection = anyConnection(_.owner == self),
+        idle = idle.result(),
+        upgraded = upgraded.result()
       )
     }
     try {
+      // An idle connection may still be flushing its last response.
+      idle.foreach(connection => closers.close(connection.socket))
+      upgraded.foreach(connection => closers.run(endUpgradedInput(connection)))
       ownedExecutor.foreach(_.shutdown())
       withLifecycle {
         while (
@@ -197,7 +210,10 @@ private[potateh] final class BlockingServer(
           try lifecycleChanged.awaitNanos(deadline - System.nanoTime())
           catch { case _: InterruptedException => interrupted = true }
         }
-        connections.asScala.foreach(c => closeQuietly(c.socket))
+      }
+      connections.asScala.foreach(connection => closers.close(connection.socket))
+      if (!closers.finish(math.max(deadline - System.nanoTime(), BlockingServer.MinCloseNanos))) {
+        connections.asScala.foreach(connection => Io.abort(connection.socket))
       }
       flushScheduler.stop()
       writeDeadlines.foreach(_.stop())
@@ -456,5 +472,12 @@ private[potateh] final class BlockingServer(
   }
 
   private def anyConnection(predicate: Connection => Boolean): Boolean = connections.asScala.exists(predicate)
+
+}
+
+private object BlockingServer {
+
+  /** How long the last closes may take when the shutdown grace is used up. */
+  private val MinCloseNanos = TimeUnit.MILLISECONDS.toNanos(100)
 
 }

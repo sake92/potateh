@@ -33,7 +33,7 @@ private[potateh] final class WriteDeadlines(timeoutNanos: Long) {
   private def timed(socket: Socket)(operation: => Unit): Unit = {
     val completed = new AtomicBoolean(false)
     val task: Runnable = () => {
-      if (completed.compareAndSet(false, true)) Io.closeQuietly(socket)
+      if (completed.compareAndSet(false, true)) Io.abort(socket)
     }
     val deadline = try {
       val future = scheduler.schedule(task, timeoutNanos, TimeUnit.NANOSECONDS)

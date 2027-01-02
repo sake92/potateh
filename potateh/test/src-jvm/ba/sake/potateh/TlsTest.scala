@@ -1,12 +1,14 @@
 package ba.sake.potateh
 
-import java.io.ByteArrayInputStream
-import java.net.InetSocketAddress
+import java.io.{ByteArrayInputStream, OutputStream}
+import java.net.{InetSocketAddress, Socket, SocketException}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.KeyStore
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{CountDownLatch, TimeUnit}
+
+import scala.concurrent.duration.*
 
 import javax.net.ssl.{KeyManagerFactory, SSLContext, TrustManagerFactory}
 
@@ -145,6 +147,136 @@ P5XNKnNtgTzUwVN+C+ZBXeW7mw/oO/zLHxhDWL0p1p/wJEHoSz09sbdpxWkwl+SKmC+GS7aGjQ3iyCnc
         assert(aborted.await(5, TimeUnit.SECONDS), "abort is blocked")
         assert(returned.await(5, TimeUnit.SECONDS), "the write is blocked")
       } finally socket.close()
+    } finally server.stop()
+  }
+
+  private val request = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"
+  private val upgradeRequest = {
+    "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: upgrade\r\nUpgrade: echo\r\n\r\n"
+  }
+
+  /** Writes until the client, which does not read, blocks it. */
+  private def flood(out: OutputStream, writes: AtomicInteger): Unit = {
+    while (true) {
+      out.write(new Array[Byte](100000))
+      writes.incrementAndGet()
+    }
+  }
+
+  private def awaitStall(progress: AtomicInteger): Unit = {
+    var previous = 0
+    while (progress.get() == 0 || progress.get() != previous) {
+      previous = progress.get()
+      Thread.sleep(300)
+    }
+  }
+
+  private def withClients(server: Server, count: Int)(use: Vector[Socket] => Unit): Unit = {
+    val clients = Vector.fill(count)(context.getSocketFactory().createSocket("127.0.0.1", server.address.getPort()))
+    try use(clients)
+    finally {
+      // Resetting them also frees a server that is stuck, so a failing test ends.
+      clients.foreach { client =>
+        try client.setSoLinger(true, 0)
+        catch { case _: SocketException => () } // macOS refuses this once the server has reset the connection.
+        client.close()
+      }
+    }
+  }
+
+  private def assertStops(server: Server): Unit = {
+    val stopped = new CountDownLatch(1)
+    val stopper = new Thread(() => {
+      server.stop()
+      stopped.countDown()
+    })
+    stopper.setDaemon(true)
+    stopper.start()
+    assert(stopped.await(5, TimeUnit.SECONDS), "stop is blocked")
+  }
+
+  private val stuckConfig = config
+    .withOnError(_ => ())
+    .withTimeouts(config.timeouts.withShutdownGrace(500.millis))
+
+  test("write timeouts end every TLS write that is stuck on a client that does not read") {
+    val writes = new AtomicInteger
+    val returned = new CountDownLatch(3)
+    val server = Server.start(stuckConfig.withTimeouts(stuckConfig.timeouts.withWriteTimeout(500.millis))) { _ =>
+      Response(body = ResponseBody.Writer() { out =>
+        try flood(out, writes)
+        finally returned.countDown()
+      })
+    }
+    try {
+      withClients(server, 3) { clients =>
+        clients.foreach(_.getOutputStream().write(request.getBytes(UTF_8)))
+        assert(returned.await(5, TimeUnit.SECONDS), "a write is blocked")
+      }
+    } finally server.stop()
+  }
+
+  test("stop does not wait for a TLS response that is stuck on a client that does not read") {
+    val writes = new AtomicInteger
+    val server = Server.start(stuckConfig)(_ => Response(body = ResponseBody.Writer()(flood(_, writes))))
+    try {
+      withClients(server, 2) { clients =>
+        clients.foreach(_.getOutputStream().write(request.getBytes(UTF_8)))
+        awaitStall(writes)
+        assertStops(server)
+      }
+    } finally server.stop()
+  }
+
+  test("stop does not wait for an upgraded TLS write that is stuck on a client that does not read") {
+    val writes = new AtomicInteger
+    val server = Server.start(stuckConfig) { _ =>
+      Response.upgrade("echo")(connection => flood(connection.output, writes))
+    }
+    try {
+      withClients(server, 2) { clients =>
+        clients.foreach(_.getOutputStream().write(upgradeRequest.getBytes(UTF_8)))
+        awaitStall(writes)
+        assertStops(server)
+      }
+    } finally server.stop()
+  }
+
+  test("stop does not wait for the delayed flush of an idle TLS connection") {
+    val served = new AtomicInteger
+    val server = Server.start(stuckConfig) { _ =>
+      served.incrementAndGet()
+      Response(body = ResponseBody.bytes(new Array[Byte](7000)))
+    }
+    try {
+      withClients(server, 1) { clients =>
+        // One request at a time, so each response is flushed while the connection waits for the next one.
+        var stalled = false
+        while (!stalled) {
+          val before = served.get()
+          clients.head.getOutputStream().write(request.getBytes(UTF_8))
+          val deadline = System.nanoTime() + 1_000_000_000L
+          while (served.get() == before && System.nanoTime() < deadline) Thread.sleep(1)
+          stalled = served.get() == before
+        }
+        assertStops(server)
+      }
+    } finally server.stop()
+  }
+
+  test("stop closes an idle TLS connection cleanly") {
+    val server = Server.start(config)(_ => Response(body = ResponseBody.bytes("secure".getBytes(UTF_8))))
+    try {
+      withClients(server, 1) { clients =>
+        clients.head.setSoTimeout(5000)
+        clients.head.getOutputStream().write(request.getBytes(UTF_8))
+        val input = clients.head.getInputStream()
+        val head = new StringBuilder
+        while (!head.endsWith("secure")) head.append(input.read().toChar)
+        assertStops(server)
+        // A reset, or an end without the TLS goodbye, would throw.
+        assertEquals(input.read(), -1)
+      }
     } finally server.stop()
   }
 }
