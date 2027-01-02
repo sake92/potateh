@@ -25,7 +25,7 @@ local const publishRepo = if (read?("env:DEDER_VERSION_SNAPSHOT") == "true")
 else
   new SonatypeCentralRepo { id = "sonatype" }
 
-local const nativeVersion = "0.5.13"
+local const nativeVersion = "0.5.14"
 
 local const core = new CreateCrossModules {
   root = "potateh"
