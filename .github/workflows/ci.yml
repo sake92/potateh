@@ -37,6 +37,8 @@ jobs:
       - run: deder exec -t runMvnApp fmtCheck
       - run: sudo apt-get update && sudo apt-get install -y clang libunwind-dev libgc-dev
       - run: deder exec -t compile
+      - name: Binary compatibility
+        run: deder exec -t mimaReportBinaryIssues
       - run: deder exec -t test
       - run: deder exec -m fixture-native -t nativeLink
       - run: .deder/out/fixture-native/nativeLink/fixture-native --smoke

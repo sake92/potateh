@@ -141,8 +141,13 @@ equality.
 For library changes, keep existing public factory and method signatures, including
 parameter names and defaults. Add new settings through `withX` methods; adding a
 defaulted parameter to an existing factory still changes its binary signature.
-Release-to-release binary compatibility has not yet been checked against a
-published baseline. Native applications must be relinked when upgrading.
+CI checks the JVM and Native artifacts against the last release with
+[MiMa](https://github.com/lightbend-labs/mima) and fails on incompatible changes.
+Native applications must be relinked when upgrading.
+
+MiMa does not see source-only breaks. Keep the field names and shape of public
+named tuples (`Headers.fields`, `WebSocket.CloseStatus`), and do not add cases to
+`HttpVersion` or `WebSocketMessage` without treating it as a breaking change.
 
 The design follows the [binary compatibility guide](https://github.com/jatcwang/binary-compatibility-guide):
 private constructors and individual update methods reduce the public signatures
