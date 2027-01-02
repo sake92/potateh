@@ -1,6 +1,6 @@
 # Run HTTP checks
 
-Use Linux, Java 21, Deder `early-access`, Scala CLI, and clang/libunwind to build
+Use Linux, Java 21, Deder 0.29.0 or newer, Scala CLI, and clang/libunwind to build
 the fixtures and runner. External suites below also use Git, npm, and .NET SDK
 10.0.100. External tools stay outside the library and under ignored
 `conformance/out`:

@@ -204,7 +204,7 @@ Compression (`permessage-deflate`) is not supported.
 
 ## Development
 
-Build and test with Java 21 and Deder `early-access`. Native builds also need
+Build and test with Java 21 and Deder 0.29.0 or newer. Native builds also need
 clang and the Scala Native version pinned in `deder.pkl`.
 
 ```sh

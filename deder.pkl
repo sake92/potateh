@@ -4,7 +4,7 @@ import "@microbench/MicrobenchPlugin.pkl" as Microbench
 
 // SMH runs the same JMH-style benchmarks on the JVM and Native.
 local const microbench = new Microbench.MicrobenchPlugin {
-  version = "0.9.0"
+  version = "0.10.0"
   config {
     defaults { microbenchVersion = "1.0.1" }
     modules {
